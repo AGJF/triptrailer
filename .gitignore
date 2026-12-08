@@ -1,0 +1,32 @@
+# Private build guide (paraphrases confidential assessment requirements)
+Build_Guide_TripTrailer.md
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Real policy PDFs (link to them, never commit them)
+data/policies/*.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Local run recordings (only runs/sample/ is committed)
+runs/*
+!runs/sample/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
