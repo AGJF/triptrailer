@@ -50,6 +50,17 @@ Every time I rejected or corrected AI output is logged, with the commit, in [AI_
 - Gemini API (free tier)
 
 **Open-source projects**
+- FastAPI
+- Pydantic
+- Uvicorn
+- pytest
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- Motion (formerly Framer Motion)
+- ESLint
+- concurrently
 
 ## Run it
 
