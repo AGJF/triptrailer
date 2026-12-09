@@ -102,12 +102,12 @@ Principle for the whole product: fewer words, more showing.
 
 ## How to work
 - For any new feature, propose a short plan (files, steps, tests) and wait for approval before coding. Small fixes may be done directly.
-- Work in small steps. Run `make test` after backend changes and `make lint` after frontend changes.
+- Work in small steps. Run `npm run test` after backend changes and `npm run lint` after frontend changes.
 - If the spec is unclear or two rules conflict, stop and ask instead of guessing.
 
-## Commands
-- `make dev`: run backend and frontend locally
-- `make test`: run backend tests
-- `make lint`: frontend typecheck and lint
-- `make eval`: single-agent vs multi-agent evaluation
+## Commands (npm scripts in the root `package.json`, no Makefile; activate `backend/.venv` first)
+- `npm run dev`: run backend and frontend locally
+- `npm run test`: run backend tests
+- `npm run lint`: frontend typecheck and lint
+- `npm run eval`: single-agent vs multi-agent evaluation
 - `docker compose up`: run everything at http://localhost:8000
