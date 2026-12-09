@@ -24,6 +24,7 @@ frontend/dist/
 # Local run recordings (only runs/sample/ is committed)
 runs/*
 !runs/sample/
+data/policies/*.pdf
 
 # Editor / OS
 .vscode/
