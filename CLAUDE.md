@@ -67,7 +67,8 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 3. An `invalid` answer is re-asked once with the verifier notes; if still invalid, the scene is `unverified`.
 4. Payout, computed from clause data, minus any excess:
    - Field meaning: `amount_sgd` is a per-unit amount (per article, per time block); `max_sgd` is the overall cap, and holds the cap when a benefit has a single cap.
-   - Simple limit: min(estimated cost, `amount_sgd` if set (one unit), `max_sgd` if set).
+   - Simple limit: min(estimated cost, `amount_sgd` if set (one unit), the cap).
+   - The cap is `max_sgd`, unless the clause has `age_limits`: then it is picked by the scenario's `traveller_age` (under 21 → `child`, 70 or over → `adult_70_plus`, otherwise `adult_under_70`). If `traveller_age` is null, use `adult_under_70` and show "Assumed adult under 70".
    - Time-based (clause has `per_hours` and the scenario has `duration_hours`: a delay, hospital stay or quarantine): full blocks = floor(`duration_hours` / `per_hours`); payout = min(blocks × `amount_sgd`, `max_sgd` if set, estimated cost).
    - Time-based but either number is missing: no payout is computed; show the clause rate with the note "Depends on delay length".
    - If the LLM's payout differs from the computed one by more than 5%, add a verifier note.
@@ -96,6 +97,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
 - Excess only: shortfall equal to the excess → `covered` with "You pay $X excess".
 - Time blocks: DemoSure 9 hours at $100 per 6 hours → $100; FWD Business 9 hours at $50 per 3 hours (max $800) → $150.
 - `not_covered_on_plan` → `not_covered` with the plan note, no payout maths.
+- FWD medical, Business plan: `traveller_age` 72, $150,000 bill, `age_limits` adult_70_plus $100,000 → payout $100,000 (partial); the same bill at age 40 → $150,000 (covered).
 - FWD phone theft ($1,400 phone, baggage cap $5,000, `limits_note` set) → no computed payout; the money bar says "Limit depends on item type, see clause".
 - Lawyers agree on covered but the computed payout is 0 → `unverified` with a note.
 - Singlife S19 baggage, Plus plan: `conflict_note` (table S$600 vs clause S$700) → `vague` with the "two different limits" label and both numbers in the insurer question.
