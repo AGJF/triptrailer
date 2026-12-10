@@ -23,8 +23,10 @@ DEMOSURE = ClauseMap(is_travel_policy=True, policy_name="DemoSure", plan=None, c
                 "up to $3,000 in total and up to $500 for any one item, pair or set."),
     Clause(id="4.2", section="Baggage", page=2, type="limit",
            text="We may reduce the amount we pay to reflect wear and tear, as we consider appropriate."),
-    Clause(id="5.1", section="Trip cancellation", page=2, type="benefit",
-           text="We will pay your unused travel and accommodation costs that cannot be refunded."),
+    Clause(id="5.1", section="Trip cancellation", page=2, type="benefit", max_sgd=5000,
+           text="We will pay your unused travel and accommodation costs that cannot be refunded, up to $5,000."),
+    Clause(id="x.1", section="Synthetic: benefit with no numbers", page=2, type="benefit",
+           text="We will pay reasonable costs to rebook your trip."),
     Clause(id="7.1", section="General exclusions", page=2, type="exclusion",
            text="We will not pay any claim arising from a pre-existing condition."),
     Clause(id="9.1", section="Medical", page=2, type="benefit", max_sgd=2000, excess_sgd=100,
@@ -208,11 +210,21 @@ def test_phone_per_item_limit_is_partial():
     assert (scene.outcome, scene.payout_sgd, scene.you_pay_sgd) == ("partial", 500, 700)
 
 
-def test_limit_and_excess_together_is_partial():
+def test_limit_and_excess_together_applies_excess_first():
+    # D18: the excess comes off the bill first, then the cap applies to what the insurer pays
+    # (Singlife p.13 excess definition, p.18 "maximum amount We will pay"): min(2,500 - 100, 2,000).
     cites = [("9.1", "We will pay outpatient treatment up to $2,000.")]
-    adv, ins = both("partial", cites, payout=1900)
+    adv, ins = both("partial", cites, payout=2000)
     scene = verify_scene(scenario(2500, clause_ids=["9.1"]), adv, ins, DEMOSURE)
-    assert (scene.outcome, scene.payout_sgd, scene.you_pay_sgd) == ("partial", 1900, 600)
+    assert (scene.outcome, scene.payout_sgd, scene.you_pay_sgd) == ("partial", 2000, 500)
+
+
+def test_shortfall_zero_is_covered_without_excess_note():
+    cites = [("5.1", "We will pay your unused travel and accommodation costs that cannot be refunded")]
+    adv, ins = both("covered", cites, payout=900)
+    scene = verify_scene(scenario(900, clause_ids=["5.1"]), adv, ins, DEMOSURE)
+    assert (scene.outcome, scene.payout_sgd, scene.you_pay_sgd) == ("covered", 900, 0)
+    assert not any("excess" in n for n in scene.verifier_notes)
 
 
 def test_demosure_9_hour_delay_pays_one_block():
@@ -238,11 +250,19 @@ def test_time_based_without_hours_has_no_payout():
 
 
 def test_no_amount_in_policy_keeps_lawyers_label():
-    cites = [("5.1", "We will pay your unused travel and accommodation costs that cannot be refunded.")]
+    cites = [("x.1", "We will pay reasonable costs to rebook your trip.")]
     adv, ins = both("covered", cites, payout=900)
-    scene = verify_scene(scenario(900, clause_ids=["5.1"]), adv, ins, DEMOSURE)
+    scene = verify_scene(scenario(900, clause_ids=["x.1"]), adv, ins, DEMOSURE)
     assert (scene.outcome, scene.payout_sgd) == ("covered", None)
     assert any("Amount not stated in policy" in n for n in scene.verifier_notes)
+
+
+def test_covered_without_citing_any_benefit_is_unverified():
+    cites = [("7.1", "We will not pay any claim arising from a pre-existing condition.")]
+    adv, ins = both("covered", cites, payout=1500)
+    scene = verify_scene(scenario(1500, clause_ids=["7.1"]), adv, ins, DEMOSURE)
+    assert scene.outcome == "unverified"
+    assert any("benefit" in n for n in scene.verifier_notes)
 
 
 def test_payout_zero_but_lawyers_say_covered_is_unverified():
@@ -266,11 +286,19 @@ def test_fwd_medical_cap_is_picked_by_age(age, outcome, payout):
     assert (scene.outcome, scene.payout_sgd) == (outcome, payout)
 
 
-def test_unknown_age_uses_adult_cap_and_says_so():
+def test_unknown_age_uses_lowest_cap_and_says_so():
+    # Never overstate a payout: with no age, use the lowest age cap (FWD Business 70+, p.7: S$100,000).
     adv, ins = both("covered", MEDICAL_FWD)
     scene = verify_scene(scenario(150_000, age=None, clause_ids=["medical-overseas"]), adv, ins, FWD_BUSINESS)
+    assert (scene.outcome, scene.payout_sgd) == ("partial", 100_000)
+    assert any("Assumed the lowest age limit" in n for n in scene.verifier_notes)
+
+
+def test_age_21_to_25_uses_adult_cap_with_student_note():
+    adv, ins = both("covered", MEDICAL_FWD)
+    scene = verify_scene(scenario(150_000, age=23, clause_ids=["medical-overseas"]), adv, ins, FWD_BUSINESS)
     assert scene.payout_sgd == 150_000
-    assert any("Assumed adult under 70" in n for n in scene.verifier_notes)
+    assert any("may count as a child if studying full-time" in n for n in scene.verifier_notes)
 
 
 # Rule 4: the LLM's own payout is only checked, never trusted

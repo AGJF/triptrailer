@@ -65,11 +65,13 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 1. Every cited clause id must exist in the clause map, else the verdict is `invalid`.
 2. Every quote must match its clause text with `rapidfuzz.fuzz.partial_ratio >= 90`, else `invalid`.
 3. An `invalid` answer is re-asked once with the verifier notes; if still invalid, the scene is `unverified`.
-4. Payout, computed from clause data, minus any excess:
+4. Payout, computed from clause data. The excess comes off first, then the caps apply to what the insurer pays (D18):
    - Field meaning: `amount_sgd` is a per-unit amount (per article, per time block); `max_sgd` is the overall cap, and holds the cap when a benefit has a single cap.
-   - Simple limit: min(estimated cost, `amount_sgd` if set (one unit), the cap).
-   - The cap is `max_sgd`, unless the clause has `age_limits`: then it is picked by the scenario's `traveller_age` (under 21 → `child`, 70 or over → `adult_70_plus`, otherwise `adult_under_70`). If `traveller_age` is null, use `adult_under_70` and show "Assumed adult under 70".
-   - Time-based (clause has `per_hours` and the scenario has `duration_hours`: a delay, hospital stay or quarantine): full blocks = floor(`duration_hours` / `per_hours`); payout = min(blocks × `amount_sgd`, `max_sgd` if set, estimated cost).
+   - Simple limit: min(estimated cost − excess, `amount_sgd` if set (one unit), the cap).
+   - The cap is `max_sgd`, unless the clause has `age_limits`: then it is picked by the scenario's `traveller_age` (under 21 → `child`, 70 or over → `adult_70_plus`, otherwise `adult_under_70`). If `traveller_age` is null, use the lowest age cap and show "Assumed the lowest age limit" (never overstate a payout). Ages 21 to 25 use the adult cap with the note "may count as a child if studying full-time".
+   - Time-based (clause has `per_hours` and the scenario has `duration_hours`: a delay, hospital stay or quarantine): full blocks = floor(`duration_hours` / `per_hours`); payout = min(blocks × `amount_sgd`, the cap, estimated cost − excess).
+   - The numbers come from the benefit clause both lawyers cite (first one), otherwise the advocate's first cited benefit. If both say covered or partial but neither cites a benefit clause → `unverified`.
+   - Disputed and vague scenes show no payout. Each lawyer's own estimate appears only in the debate view, labelled as theirs.
    - Time-based but either number is missing: no payout is computed; show the clause rate with the note "Depends on delay length".
    - If the LLM's payout differs from the computed one by more than 5%, add a verifier note.
 5. Scene outcome, first matching rule wins:
@@ -101,7 +103,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
 - FWD phone theft ($1,400 phone, baggage cap $5,000, `limits_note` set) → no computed payout; the money bar says "Limit depends on item type, see clause".
 - Lawyers agree on covered but the computed payout is 0 → `unverified` with a note.
 - Singlife S19 baggage, Plus plan: `conflict_note` (table S$600 vs clause S$700) → `vague` with the "two different limits" label and both numbers in the insurer question.
-- DemoSure traps from `eval/ground_truth.yaml`: ankle $1,500 → covered, pays $1,400 ("You pay $100 excess"); 9-hour delay → partial $100; $1,200 phone → partial $500; $2,500 bill with $2,000 limit and $100 excess → partial $1,900.
+- DemoSure traps from `eval/ground_truth.yaml`: ankle $1,500 → covered, pays $1,400 ("You pay $100 excess"); 9-hour delay → partial $100; $1,200 phone → partial $500; $2,500 bill with $2,000 limit and $100 excess → partial $2,000, you pay $500 (excess first, D18).
 
 ## Scenes (2D animated trailer)
 - Style: animated 2D flat vector illustration. Simple characters, simple location backgrounds, callout labels pointing at the key detail. Use only the colours in the design spec.
