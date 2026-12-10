@@ -29,15 +29,21 @@ async def _debate(client: LLMClient, scenario: Scenario, trip: TripProfile, clau
         await emit("retry", stage="debates", scenario_id=scenario.id, role=role,
                    message=f"Verifier rejected the {role}'s citation; asking again", problems=problems)
 
+    failures: list[str] = []
+
     async def one(role):
         try:
             return await argue(client, role, scenario, trip, clause_map, on_retry=on_retry)
         except LLMError as exc:
+            failures.append(f"The {role} agent failed: {exc.user_message}")
             await emit("retry", stage="debates", scenario_id=scenario.id, role=role, message=exc.user_message)
             return None
 
     advocate, insurer = await asyncio.gather(one("advocate"), one("insurer"))
-    return verify_scene(scenario, advocate, insurer, clause_map)
+    verified = verify_scene(scenario, advocate, insurer, clause_map)
+    if verified.outcome == "incomplete" and failures:
+        verified = verified.model_copy(update={"verifier_notes": failures})
+    return verified
 
 
 async def _run(
@@ -82,7 +88,7 @@ async def _run(
 
     await emit("stage_started", stage="director")
     directions = await direct_or_fallback(client, list(verified), trip.destination)
-    scenes = [assemble_scene(v, directions[v.scenario.id], clause_map) for v in verified]
+    scenes = [assemble_scene(v, directions[v.scenario.id], clause_map, trip.destination) for v in verified]
     await emit("stage_done", stage="director")
     for scene in scenes:
         await emit("scene_ready", scene=scene.model_dump())

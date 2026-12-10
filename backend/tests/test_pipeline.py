@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path
 
-from app.agents.lawyers import clauses_for, format_clause
+from app.agents.lawyers import clauses_for, format_clause, policy_has_add_ons, trip_for_lawyers
 from app.agents.scriptwriter import write_scenarios
 from app.llm import FakeLLM, LLMClient, TransientError
 from app.pipeline import run_pipeline
@@ -73,7 +73,7 @@ class Responder:
             ids = re.findall(r'"scenario_id": "(s\d)"', user)
             return {"scenes": [
                 {"scenario_id": i, "background_id": "ski_slope", "pose": "hurt", "props": [],
-                 "setting": "Day 2 · Niseko", "caption": f"Scene {i}", "do_now": ["Keep all original medical receipts"],
+                 "caption": f"Scene {i}", "do_now": ["Keep all original medical receipts"],
                  "dispute": {"advocate_bubble": "Inside the resort", "insurer_bubble": "Not on a marked run",
                              "insurer_question": "Is the area between two marked runs covered?"}}
                 for i in ids if i != "s3"]}
@@ -177,3 +177,29 @@ def test_scriptwriter_drops_unknown_clause_ids():
     client = LLMClient(make_settings(), FakeLLM([answer]))
     result = asyncio.run(write_scenarios(client, TripProfile(**TRIP), clause_map))
     assert [(s.id, s.clause_ids) for s in result] == [("s1", ["2.1"]), ("s3", ["6.1"]), ("s4", ["7.3"])]
+
+
+def test_setting_is_built_in_code(tmp_path):
+    events, _ = run(tmp_path)
+    s1 = next(s for s in events[-1]["result"]["scenes"] if s["scenario_id"] == "s1")
+    assert s1["setting"] == "Day 2 · Niseko"
+
+
+def test_incomplete_scene_says_why(tmp_path):
+    events, _ = run(tmp_path)
+    s4 = next(s for s in events[-1]["result"]["scenes"] if s["scenario_id"] == "s4")
+    assert any("advocate agent failed" in n for n in s4["notes"])
+
+
+def test_lawyers_do_not_see_add_ons_when_the_policy_has_none():
+    demosure = ClauseMap(is_travel_policy=True, clauses=TEXT_MAP["clauses"])
+    assert not policy_has_add_ons(demosure)
+    assert "add_ons" not in trip_for_lawyers(TripProfile(**TRIP), demosure)
+
+
+def test_lawyers_see_add_ons_when_the_policy_sells_them():
+    with_add_on = ClauseMap(is_travel_policy=True, clauses=[*TEXT_MAP["clauses"], {
+        "id": "Section 28", "section": "Optional Cover: Winter Sports", "page": 38, "type": "benefit",
+        "text": "This section is applicable only when this cover is included as indicated in Your Schedule."}])
+    assert policy_has_add_ons(with_add_on)
+    assert '"add_ons"' in trip_for_lawyers(TripProfile(**TRIP), with_add_on)

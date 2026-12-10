@@ -11,6 +11,19 @@ from app.schemas import Clause, ClauseMap, Scenario, TripProfile, Verdict
 Role = Literal["advocate", "insurer"]
 OnRetry = Callable[[Role, list[str]], Awaitable[None]]
 GENERAL_SECTIONS = ("general exception", "general exclusion", "general condition")
+ADD_ON_WORDS = ("add-on", "add on", "optional cover", "optional benefit", "unless otherwise stated on your policy schedule")
+
+
+def policy_has_add_ons(clause_map: ClauseMap) -> bool:
+    """True if the policy itself mentions optional covers that must be bought separately."""
+    return any(w in f"{c.section} {c.text}".lower() for c in clause_map.clauses for w in ADD_ON_WORDS)
+
+
+def trip_for_lawyers(trip: TripProfile, clause_map: ClauseMap) -> str:
+    """The trip profile as lawyers see it. The add-on list is left out when the policy has no add-ons,
+    so an empty list can't prompt an argument about an add-on the policy never mentions (D20)."""
+    exclude = None if policy_has_add_ons(clause_map) else {"add_ons"}
+    return trip.model_dump_json(indent=1, exclude=exclude)
 
 
 def clauses_for(scenario: Scenario, clause_map: ClauseMap) -> list[Clause]:
@@ -46,7 +59,7 @@ def format_clause(c: Clause) -> str:
 def _user_prompt(scenario: Scenario, trip: TripProfile, clause_map: ClauseMap, clauses: list[Clause]) -> str:
     return (
         f"Chosen plan: {clause_map.plan or 'the only plan in this policy'}\n\n"
-        f"Trip profile:\n{trip.model_dump_json(indent=1)}\n\n"
+        f"Trip profile:\n{trip_for_lawyers(trip, clause_map)}\n\n"
         f"Scenario:\n{scenario.model_dump_json(indent=1)}\n\n"
         "Clauses you may cite:\n" + "\n".join(format_clause(c) for c in clauses)
     )

@@ -217,11 +217,11 @@ class Verdict(BaseModel):
     outcome: LawyerOutcome
     claimed_payout_sgd: Money | None = None
     citations: list[Citation] = Field(min_length=1)
-    reasoning: str = Field(min_length=1, max_length=400)
+    reasoning: str = Field(min_length=1, max_length=600)
     conditions_to_claim: list[str] = Field(default_factory=list)
     depends_on: str | None = Field(
         default=None,
-        max_length=80,
+        max_length=150,
         description='Trip detail the answer hinges on, e.g. "were you on a marked trail?"',
     )
     wording_unclear: bool = Field(
@@ -261,7 +261,6 @@ class DirectorOutput(BaseModel):
     background_id: str = Field(description="Scene kit background id; unknown ids fall back")
     pose: str = Field(description="Traveller pose id; unknown ids fall back")
     props: list[str] = Field(default_factory=list, max_length=3)
-    setting: Caption = Field(description='e.g. "Day 3 · Niseko"')
     caption: Caption
     do_now: list[DoNowStep] = Field(default_factory=list, max_length=4)
     dispute: DirectorDispute | None = None
