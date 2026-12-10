@@ -2,7 +2,7 @@
 
 **See what goes wrong on your trip, before it happens.**
 
-TripTrailer turns a travel insurance policy PDF into an animated 2D movie of your own trip. Each scene shows something likely to go wrong, what the policy pays, the exact clause it comes from, and what to do at that moment to keep your claim valid. If a clause is unclear, the scene is marked **Disputed** so you know it needs extra care.
+TripTrailer turns a travel insurance policy PDF into an animated 2D movie of your own trip. Each scene shows something likely to go wrong, what the policy pays, the exact clause it comes from, and what to do at that moment to keep your claim valid. When the answer isn't certain, the scene says why: the agents disagree (**Disputed**), the wording itself is vague (**Vague policy**), or it depends on something you do on the trip (**Depends on you**).
 
 ## Problem & who it's for
 
@@ -14,14 +14,32 @@ Generic summaries don't help, because they only turn long text into shorter text
 
 ## How it works
 
+**Core principle: never hide where an answer came from or how sure it is.**
+
 | Agent | Job |
 |---|---|
 | Reader | Policy PDF → structured clause map |
+| Trip parser | One-sentence trip description → structured trip profile |
 | Scriptwriter | Trip + clauses → the most likely scenarios, with estimated costs |
-| Advocate | The policyholder's best honest reading |
-| Insurer's lawyer | The insurer's strictest honest reading |
-| Verifier (code) | Checks citations exist and quotes match, computes payouts, labels each scene agreed / disputed / invalid |
-| Director | Verified results → scene JSON for the movie |
+| Advocate | The policyholder's best honest reading; must pick a side, and can flag vague wording or a trip detail it depends on |
+| Insurer's lawyer | The insurer's strictest honest reading, with the same rules |
+| Verifier (code, no LLM) | Checks every cited clause exists and every quote matches, computes payouts from the clause limits, and decides each scene's outcome |
+| Director | Verified results → short scene text and scene kit choices for the movie (never numbers) |
+
+### What a scene can show
+
+| Outcome | Meaning |
+|---|---|
+| ✓ Covered | The policy pays the full estimated cost |
+| ◐ Partly covered | The policy pays some; you pay the rest (limit, excess or time blocks) |
+| ✗ Not covered | The policy pays nothing |
+| ? Depends on you | The answer hinges on something you do, e.g. skiing on marked trails |
+| ⚖ Disputed | The two lawyers disagree; the app drafts a question for your insurer |
+| ≈ Vague policy | Both lawyers say the wording itself is unclear; the app drafts a question for your insurer |
+| ! Couldn't verify | An agent cited a clause that doesn't exist, or the numbers contradicted each other, so the answer is hidden rather than risk a wrong one |
+| … Couldn't finish | A timeout or rate limit; the other scenes still play |
+
+Every amount shows the estimate, limit and excess behind it, and every outcome links to the exact clause and page.
 
 ## Collaboration failure
 
