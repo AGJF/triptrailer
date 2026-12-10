@@ -14,7 +14,7 @@ SOURCE = HERE / "demosure.md"
 OUTPUT = HERE / "demosure.pdf"
 
 PAGE = pymupdf.paper_rect("a4")
-BODY = PAGE + (60, 60, -60, -70)
+BODY = PAGE + (60, 60, -60, -100)
 CSS = """
 body { font-family: sans-serif; font-size: 11pt; line-height: 1.4; }
 h1 { font-size: 18pt; margin-bottom: 6pt; }

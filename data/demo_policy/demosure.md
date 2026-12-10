@@ -22,7 +22,7 @@ All amounts are in Singapore dollars (SGD).
 
 ## Section 2. Medical expenses overseas
 
-2.1 We will pay the reasonable medical expenses you incur overseas for an injury or illness that happens during the trip, up to $200,000.
+2.1 We will pay the medical expenses charged by a licensed hospital or doctor overseas for an injury or illness that happens during the trip, up to $200,000.
 
 2.2 You must pay the first $100 of each claim under this section (the excess).
 
@@ -33,6 +33,8 @@ All amounts are in Singapore dollars (SGD).
 3.1 If your scheduled public transport is delayed by at least 6 hours because of a strike, bad weather or mechanical breakdown, we will pay $100 for every full 6 hours of delay, up to $1,000.
 
 3.2 You must get written confirmation of the cause and length of the delay from the carrier.
+
+3.3 If you miss your scheduled departure because the public transport taking you to the airport arrived late, we will pay your extra travel and accommodation costs to reach your destination, up to $1,000.
 
 ## Section 4. Baggage and personal belongings
 
@@ -62,7 +64,7 @@ All amounts are in Singapore dollars (SGD).
 
 7.2 We will not pay any claim arising from a hazardous activity.
 
-7.3 We will not pay any claim arising while you are under the influence of alcohol or drugs.
+7.3 We will not pay any claim arising while you are under the influence of alcohol or drugs not prescribed by a doctor.
 
 7.4 We will not pay any claim arising from travel to a country that the Singapore government advised against travelling to before your trip started.
 
