@@ -1,0 +1,179 @@
+import asyncio
+import json
+import re
+from pathlib import Path
+
+from app.agents.lawyers import clauses_for, format_clause
+from app.agents.scriptwriter import write_scenarios
+from app.llm import FakeLLM, LLMClient, TransientError
+from app.pipeline import run_pipeline
+from app.prompt_loader import load_prompt
+from app.schemas import ClauseMap, Scenario, TripProfile
+from tests.test_llm import make_settings
+
+DEMOSURE = Path(__file__).resolve().parents[2] / "data" / "demo_policy" / "demosure.pdf"
+
+TEXT_MAP = {"policy_name": "DemoSure", "clauses": [
+    {"id": "def-1.4", "section": "Public transport", "page": 1, "type": "definition",
+     "text": '"Public transport" means any licensed bus, train, ferry, taxi or commercial flight operating to a published timetable.'},
+    {"id": "2.1", "section": "Medical expenses overseas", "page": 1, "type": "benefit",
+     "text": "We will pay the medical expenses charged by a licensed hospital or doctor overseas for an injury or illness that happens during the trip, up to $200,000."},
+    {"id": "2.2", "section": "Medical expenses overseas", "page": 1, "type": "limit",
+     "text": "You must pay the first $100 of each claim under this section (the excess)."},
+    {"id": "6.1", "section": "Winter sports", "page": 2, "type": "benefit",
+     "text": "We will cover skiing and snowboarding on marked trails within resort boundaries."},
+    {"id": "7.3", "section": "General exclusions", "page": 2, "type": "exclusion",
+     "text": "We will not pay any claim arising while you are under the influence of alcohol or drugs not prescribed by a doctor."},
+]}
+NUMBERS = {"clauses": [{"id": "2.1", "max_sgd": 200000, "excess_sgd": 100}, {"id": "2.2", "excess_sgd": 100}]}
+TRIP = {"destination": "Niseko", "duration_days": 7, "travellers": [{"relation": "self", "age": 30}],
+        "activities": ["skiing"], "add_ons": [], "notes": ""}
+
+
+def scenario(sid, title, ids, cost=1500):
+    return {"id": sid, "day": 2, "title": title, "event": f"{title} happened.", "why_likely": "Common.",
+            "estimated_cost_sgd": cost, "traveller_age": 30, "duration_hours": None, "clause_ids": ids}
+
+
+SCENARIOS = {"scenarios": [
+    scenario("s1", "Sprained ankle on a walk", ["2.1", "2.2"]),
+    scenario("s2", "Fall between two ski runs", ["6.1", "2.1"]),
+    scenario("s3", "Slip after one beer", ["7.3", "2.1"]),
+    scenario("s4", "Knee injury on the slopes", ["6.1", "2.1"]),
+]}
+MEDICAL_QUOTE = "We will pay the medical expenses charged by a licensed hospital or doctor overseas"
+
+
+def verdict(role, outcome, cites, **extra):
+    return {"role": role, "outcome": outcome, "claimed_payout_sgd": None,
+            "citations": [{"clause_id": c, "quote": q} for c, q in cites],
+            "reasoning": "Because the clause says so.", "conditions_to_claim": ["Keep all original medical receipts"],
+            "depends_on": None, "wording_unclear": False, **extra}
+
+
+class Responder:
+    """Answers each agent by its system prompt, and each lawyer by the scenario id in its prompt."""
+
+    def __init__(self):
+        self.calls: list[tuple[str, str]] = []
+
+    def __call__(self, system: str, user: str):
+        agent = system.splitlines()[0]
+        sid = (re.search(r'"id": "(s\d)"', user) or [None, None])[1]
+        self.calls.append((agent, sid or ""))
+        if agent == "# Reader: text pass":
+            return TEXT_MAP
+        if agent == "# Reader: numbers pass":
+            return NUMBERS
+        if agent == "# Trip parser":
+            return TRIP
+        if agent == "# Scriptwriter":
+            return SCENARIOS
+        if agent == "# Director":
+            ids = re.findall(r'"scenario_id": "(s\d)"', user)
+            return {"scenes": [
+                {"scenario_id": i, "background_id": "ski_slope", "pose": "hurt", "props": [],
+                 "setting": "Day 2 · Niseko", "caption": f"Scene {i}", "do_now": ["Keep all original medical receipts"],
+                 "dispute": {"advocate_bubble": "Inside the resort", "insurer_bubble": "Not on a marked run",
+                             "insurer_question": "Is the area between two marked runs covered?"}}
+                for i in ids if i != "s3"]}
+        role = "advocate" if "advocate" in agent else "insurer"
+        retried = "rejected your previous answer" in user
+        if sid == "s1":
+            if role == "advocate" and not retried:
+                return verdict(role, "covered", [("9.9", "We pay everything")])
+            return verdict(role, "covered", [("2.1", MEDICAL_QUOTE)])
+        if sid == "s2":
+            outcome = "covered" if role == "advocate" else "not_covered"
+            return verdict(role, outcome, [("6.1", "on marked trails within resort boundaries")])
+        if sid == "s3":
+            return verdict(role, "covered", [("2.1", MEDICAL_QUOTE)], depends_on="How much had you drunk?")
+        raise TransientError("503 high demand")
+
+
+async def _no_sleep(seconds):
+    return None
+
+
+def run(tmp_path, trip_text="Skiing in Niseko for a week"):
+    responder = Responder()
+    client = LLMClient(make_settings(), FakeLLM(responder=responder), sleep=_no_sleep)
+    events = asyncio.run(_collect(run_pipeline(client, DEMOSURE.read_bytes(), "", trip_text, cache_dir=tmp_path)))
+    return events, responder
+
+
+async def _collect(stream):
+    return [event async for event in stream]
+
+
+def test_full_run_ends_with_done_and_all_scenes(tmp_path):
+    events, _ = run(tmp_path)
+    assert events[-1]["type"] == "done"
+    scenes = {s["scenario_id"]: s for s in events[-1]["result"]["scenes"]}
+    assert scenes["s1"]["outcome"] == "covered"
+    assert scenes["s1"]["money"]["insurer_pays_sgd"] == 1400
+    assert scenes["s1"]["clauses"][0]["page"] == 1
+    assert scenes["s2"]["outcome"] == "disputed"
+    assert scenes["s2"]["dispute"]["insurer_question"]
+    assert scenes["s3"]["outcome"] == "depends"
+    assert scenes["s3"]["depends_on"] == "How much had you drunk?"
+
+
+def test_invalid_citation_emits_retry_and_recovers(tmp_path):
+    events, responder = run(tmp_path)
+    retries = [e for e in events if e["type"] == "retry" and e.get("problems")]
+    assert [(e["scenario_id"], e["role"]) for e in retries] == [("s1", "advocate")]
+    assert "9.9" in retries[0]["problems"][0]
+    assert sum(1 for agent, sid in responder.calls if "advocate" in agent and sid == "s1") == 2
+
+
+def test_failing_scenario_is_incomplete_and_others_still_play(tmp_path):
+    events, _ = run(tmp_path)
+    scenes = {s["scenario_id"]: s for s in events[-1]["result"]["scenes"]}
+    assert scenes["s4"]["outcome"] == "incomplete"
+    assert scenes["s4"]["do_now"] == []
+    assert len(scenes) == 4
+
+
+def test_director_gap_is_filled_by_code(tmp_path):
+    events, _ = run(tmp_path)
+    s3 = next(s for s in events[-1]["result"]["scenes"] if s["scenario_id"] == "s3")
+    assert s3["caption"] == "Slip after one beer"
+
+
+def test_stages_are_announced_in_order(tmp_path):
+    events, _ = run(tmp_path)
+    done = [e["stage"] for e in events if e["type"] == "stage_done"]
+    assert done.index("scriptwriter") < done.index("debates") < done.index("verifier") < done.index("director")
+    assert {"reader", "trip_parser"} <= set(done)
+    assert all(e["mode"] == "live" for e in events)
+
+
+def test_empty_trip_text_ends_with_friendly_error(tmp_path):
+    events, _ = run(tmp_path, trip_text="   ")
+    assert events[-1]["type"] == "error"
+    assert "describe your trip" in events[-1]["message"]
+
+
+def test_lawyer_prompt_fills_role_and_keeps_json_braces():
+    system = load_prompt("lawyer").replace("{role}", "insurer")
+    assert "# Lawyer (insurer)" in system
+    assert "{role}" not in system
+    assert '"citations": [{"clause_id"' in system
+
+
+def test_lawyers_see_scenario_clauses_plus_definitions_and_general_exclusions():
+    clause_map = ClauseMap(is_travel_policy=True, clauses=TEXT_MAP["clauses"])
+    sc = Scenario(**scenario("s1", "Ankle", ["2.1"]))
+    ids = [c.id for c in clauses_for(sc, clause_map)]
+    assert ids == ["def-1.4", "2.1", "7.3"]
+    assert "excess 100" in format_clause(clause_map.get("2.1").model_copy(update={"excess_sgd": 100}))
+
+
+def test_scriptwriter_drops_unknown_clause_ids():
+    clause_map = ClauseMap(is_travel_policy=True, clauses=TEXT_MAP["clauses"])
+    answer = {"scenarios": [scenario("s1", "Ankle", ["2.1", "99.9"]), scenario("s2", "Ghost", ["99.9"]),
+                            scenario("s3", "Ski", ["6.1"]), scenario("s4", "Beer", ["7.3"])]}
+    client = LLMClient(make_settings(), FakeLLM([answer]))
+    result = asyncio.run(write_scenarios(client, TripProfile(**TRIP), clause_map))
+    assert [(s.id, s.clause_ids) for s in result] == [("s1", ["2.1"]), ("s3", ["6.1"]), ("s4", ["7.3"])]
