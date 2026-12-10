@@ -3,7 +3,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from app.pdf import MAX_BYTES, NoText, NotPdf, TooLarge, extract_pages
+from app.pdf import MAX_BYTES, NoText, NotPdf, Page, TooLarge, extract_pages, remove_running_lines
 
 REPO = Path(__file__).resolve().parents[2]
 DEMOSURE = REPO / "data" / "demo_policy" / "demosure.pdf"
@@ -79,3 +79,23 @@ def test_real_policies_are_text_based(name, pages):
     extracted = extract_pages(path.read_bytes())
     assert len(extracted) == pages
     assert sum(len(p.text) for p in extracted) > 50_000
+
+
+def test_running_headers_and_footers_are_removed_but_body_headings_kept():
+    pages = [
+        Page(1, "Travel Insurance Policy\nWhat is not covered\nexclusion a\nmore a\n1"),
+        Page(2, "Travel Insurance Policy\nSection 4\nWhat is not covered\nexclusion b\n2"),
+        Page(3, "Travel Insurance Policy\nSection 5\nbenefit c\nWhat is not covered\n3"),
+        Page(4, "Travel Insurance Policy\nSection 6\nbenefit d\nmore d\n4"),
+    ]
+    cleaned = remove_running_lines(pages)
+    for page in cleaned:
+        assert "Travel Insurance Policy" not in page.text
+        assert page.text.splitlines()[-1] != str(page.number)
+    assert "What is not covered" in cleaned[0].text
+    assert "What is not covered" in cleaned[2].text
+
+
+def test_single_page_is_left_alone():
+    pages = [Page(1, "Header\nBody")]
+    assert remove_running_lines(pages) == pages
