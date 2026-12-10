@@ -235,6 +235,9 @@ class Verdict(BaseModel):
 class VerifiedScene(BaseModel):
     scenario: Scenario
     outcome: SceneOutcome
+    label: str | None = Field(
+        default=None, description='Scene title when it differs from the outcome name, e.g. "Policy gives two different limits"'
+    )
     payout_sgd: Money | None = None
     you_pay_sgd: Money | None = None
     excess_sgd: Money | None = None
