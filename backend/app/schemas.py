@@ -57,6 +57,30 @@ class PolicyPlans(BaseModel):
     )
 
 
+class ClauseText(BaseModel):
+    """One clause from the Reader's first (text) pass: words only, no numbers."""
+
+    id: str = Field(min_length=1)
+    section: str
+    page: int = Field(ge=1)
+    type: ClauseType
+    text: str = Field(min_length=1)
+
+
+class ClauseTextMap(BaseModel):
+    policy_name: str | None = None
+    clauses: list[ClauseText]
+
+
+class ClauseTextFix(BaseModel):
+    id: str
+    text: str = Field(min_length=1)
+
+
+class ClauseTextFixes(BaseModel):
+    clauses: list[ClauseTextFix]
+
+
 class ClauseNumbers(BaseModel):
     """The numbers for one clause, filled in by the Reader's second (numbers) pass."""
 

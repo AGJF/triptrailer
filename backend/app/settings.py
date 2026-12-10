@@ -47,6 +47,7 @@ class Settings:
     smart: TierLimits
     fast: TierLimits
     reader_tier: Tier
+    reader_numbers_tier: Tier
     lawyer_tier: Tier
     max_concurrent_calls: int
     force_fault: str
@@ -83,7 +84,8 @@ class Settings:
                 timeout_seconds=_int("TIMEOUT_FAST", 120),
                 max_timeout_retries=3,
             ),
-            reader_tier=_tier("MODEL_READER", "smart"),
+            reader_tier=_tier("MODEL_READER", "fast"),
+            reader_numbers_tier=_tier("MODEL_READER_NUMBERS", "smart"),
             lawyer_tier=_tier("MODEL_LAWYERS", "fast"),
             max_concurrent_calls=_int("MAX_CONCURRENT_CALLS", 3),
             force_fault=os.getenv("FORCE_FAULT", "").strip(),
