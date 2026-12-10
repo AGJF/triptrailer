@@ -6,7 +6,9 @@
     "dev": "concurrently -n api,web -c blue,magenta \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "cd backend && uvicorn app.main:app --reload --port 8000",
     "dev:web": "npm --prefix frontend run dev",
-    "test": "cd backend && python -m pytest",
+    "test": "npm run test:api && npm run test:ui",
+    "test:api": "cd backend && python -m pytest",
+    "test:ui": "npm --prefix frontend test",
     "lint": "npm --prefix frontend run lint && npm --prefix frontend run typecheck"
   },
   "devDependencies": {

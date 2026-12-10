@@ -187,7 +187,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
 
 ## Commands (npm scripts in the root `package.json`, no Makefile; activate `backend/.venv` first)
 - `npm run dev`: run backend and frontend locally
-- `npm run test`: run backend tests
+- `npm run test`: run backend (pytest) and frontend (Vitest) tests; `npm run test:api` or `npm run test:ui` runs one side
 - `npm run lint`: frontend typecheck and lint
 - `npm run eval`: single-agent vs multi-agent evaluation
 - `docker compose up`: run everything at http://localhost:8000
