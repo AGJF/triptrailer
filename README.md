@@ -45,6 +45,8 @@ Every amount shows the estimate, limit and excess behind it, and every outcome l
 
 **Prompt-versioned cache:** the Reader reads each policy once. Its clause map is cached under a key made from the PDF's hash, the chosen plan, the model and a hash of the Reader prompt, so editing the prompt automatically invalidates old results.
 
+**Cost estimate:** every agent call is traced with its tokens and time, and shown with an "est. cost at paid-tier prices". The prices are the Gemini API's paid-tier list prices per 1M tokens, from https://ai.google.dev/gemini-api/docs/pricing, checked on 2026-12-10: Gemini 3.8 Flash (smart) $1.50 input / $7.50 output at the standard rate (its introductory price ends 31 Dec 2026), Gemini 3.5 Flash-Lite (fast) $0.30 input / $2.50 output. Thinking tokens count as output, as Google bills them. The app itself runs on the free tier, so these are estimates, not charges (D10, D28).
+
 ## Collaboration failure
 
 1. **Invalid citation:** an agent cites a clause that doesn't exist → the Verifier rejects it → that agent is re-asked with the Verifier's notes.

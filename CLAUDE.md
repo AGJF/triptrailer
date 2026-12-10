@@ -28,7 +28,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 - The Director writes all scenes in one call, not one call per scene.
 - Free-tier limits: a per-model rate limiter (`RPM_SMART`, `RPM_FAST`) queues calls above the per-minute limit; `MAX_CONCURRENT_CALLS` caps parallel calls; retry 429, 5xx and timeouts with exponential backoff and jitter (max 3); fail fast on 401/403. If the smart model is still overloaded after its retries, the call switches once to fast and the role is recorded in `fallbacks` (D22); backup-read numbers are labelled and not cached. If fast is also down, show the overload message and offer the sample.
 - Daily quotas reset at 4 pm Singapore time. On demo day, run nothing before the live run; REPLAY is the backup.
-- Trace every call: role, model, input/output tokens, latency, attempt, outcome. Tokens and seconds are the main numbers; cost is shown next to them as "est. cost at paid-tier prices" from the `PRICE_*` settings.
+- Trace every call: role, model, input/output tokens (thinking tokens count as output), latency, attempt, outcome. A run's trace includes the Plan detector call from its upload; roles served from the cache are listed in `RunResult.cached`; `trace_by_role` names the model each role used. Tokens and seconds are the main numbers; cost is shown next to them as "est. cost at paid-tier prices" from the `PRICE_*` settings.
 - Tests use `FakeLLM` (scripted responses) instead of the real provider. `FORCE_FAULT` reuses the same mechanism. Real Gemini is only used for live runs and `npm run eval`.
 - Agent outputs are JSON validated against the Pydantic schema; on invalid JSON, re-ask once with the validation error.
 - Prompts live in `backend/app/prompts/*.md`, one file per agent, never as inline strings.
@@ -74,6 +74,9 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
    - Disputed and vague scenes show no payout. Each lawyer's own estimate appears only in the debate view, labelled as theirs.
    - Time-based but either number is missing: no payout is computed; show the clause rate with the note "Depends on delay length".
    - If the LLM's payout differs from the computed one by more than 5%, add a verifier note.
+   - When a limit lowers the payout, add a note naming it: "Pays up to the policy limit of $X.", "Pays up to $X for any one item." or "Capped at the policy limit of $X." Notes are written for the user; the frontend shows them as written and never matches on their wording.
+   - Every `unverified` scene records why in `unverified_reason`: `citation` (still invalid after the re-ask), `zero_payout` (covered but the numbers give $0) or `no_benefit` (covered but no benefit clause cited). Only `citation` plays the magnifier beat, ending on ✗.
+   - `citation_fixes` lists every citation problem the Verifier caught and sent back, so the trailer can play the ✗ → retry → ✓ beat.
 5. Scene outcome, first matching rule wins:
    1. Timeout or rate limit → `incomplete`.
    2. A citation still invalid after the retry → `unverified`.
