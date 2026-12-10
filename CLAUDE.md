@@ -51,7 +51,11 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 1. Every cited clause id must exist in the clause map, else the verdict is `invalid`.
 2. Every quote must match its clause text with `rapidfuzz.fuzz.partial_ratio >= 90`, else `invalid`.
 3. An `invalid` answer is re-asked once with the verifier notes; if still invalid, the scene is `unverified`.
-4. Payout = min(estimated cost, clause limit) minus excess, computed from clause data. If the LLM's payout differs by more than 5%, add a verifier note.
+4. Payout, computed from clause data, minus any excess:
+   - Simple limit: min(estimated cost, `amount_sgd`).
+   - Time-based (clause has `per_hours` and the scenario has `delay_hours`): full blocks = floor(`delay_hours` / `per_hours`); payout = min(blocks × `amount_sgd`, `max_sgd` if set, estimated cost).
+   - Time-based but either number is missing: no payout is computed; show the clause rate with the note "Depends on delay length".
+   - If the LLM's payout differs from the computed one by more than 5%, add a verifier note.
 5. Scene outcome, first matching rule wins:
    1. Timeout or rate limit → `incomplete`.
    2. A citation still invalid after the retry → `unverified`.

@@ -34,6 +34,12 @@ class Clause(BaseModel):
     type: ClauseType
     amount_sgd: Money | None = Field(default=None, description="Benefit limit in SGD, if any")
     amount_unit: str | None = Field(default=None, description='e.g. "per 6 hours", "per trip"')
+    per_hours: int | None = Field(
+        default=None,
+        ge=1,
+        description="For time-based benefits: amount_sgd is paid per this many full hours",
+    )
+    max_sgd: Money | None = Field(default=None, description="Cap on the total paid under this clause")
     excess_sgd: Money | None = Field(default=None, description="Amount the policyholder pays first")
     text: str = Field(min_length=1, description="Clause text copied from the policy")
 
@@ -70,6 +76,11 @@ class Scenario(BaseModel):
     event: str = Field(min_length=1, description="One-sentence story beat")
     why_likely: str
     estimated_cost_sgd: Money
+    delay_hours: float | None = Field(
+        default=None,
+        ge=0,
+        description="Length of the delay in this scenario, for time-based benefits",
+    )
     clause_ids: list[str] = Field(min_length=1)
 
 

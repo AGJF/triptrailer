@@ -63,6 +63,26 @@ def test_clause_rejects_negative_amount():
         make_clause(amount_sgd=-1)
 
 
+def test_clause_accepts_time_based_benefit():
+    clause = make_clause(per_hours=6, max_sgd=1000)
+    assert clause.per_hours == 6
+    assert clause.max_sgd == 1000
+
+
+def test_clause_rejects_zero_hour_blocks():
+    with pytest.raises(ValidationError):
+        make_clause(per_hours=0)
+
+
+def test_scenario_accepts_delay_hours():
+    assert make_scenario(delay_hours=9).delay_hours == 9
+
+
+def test_scenario_rejects_negative_delay():
+    with pytest.raises(ValidationError):
+        make_scenario(delay_hours=-1)
+
+
 def test_scenario_needs_at_least_one_clause():
     with pytest.raises(ValidationError):
         make_scenario(clause_ids=[])
