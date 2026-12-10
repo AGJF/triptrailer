@@ -9,6 +9,9 @@ Build_Guide_TripTrailer.md
 # Real policy PDFs (link to them, never commit them)
 data/policies/*.pdf
 
+# Cached clause maps (contain real policy text)
+cache/
+
 # Python
 __pycache__/
 *.py[cod]
@@ -24,7 +27,6 @@ frontend/dist/
 # Local run recordings (only runs/sample/ is committed)
 runs/*
 !runs/sample/
-data/policies/*.pdf
 
 # Editor / OS
 .vscode/
