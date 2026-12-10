@@ -203,3 +203,34 @@ def test_lawyers_see_add_ons_when_the_policy_sells_them():
         "text": "This section is applicable only when this cover is included as indicated in Your Schedule."}])
     assert policy_has_add_ons(with_add_on)
     assert '"add_ons"' in trip_for_lawyers(TripProfile(**TRIP), with_add_on)
+
+
+def run_with_fault(tmp_path, fault):
+    import dataclasses
+
+    responder = Responder()
+    settings = dataclasses.replace(make_settings(), force_fault=fault)
+    client = LLMClient(settings, FakeLLM(responder=responder), sleep=_no_sleep)
+    events = asyncio.run(_collect(run_pipeline(client, DEMOSURE.read_bytes(), "", "Skiing", cache_dir=tmp_path)))
+    scenes = {s["scenario_id"]: s for s in events[-1]["result"]["scenes"]}
+    return events, scenes
+
+
+def test_injected_bad_citation_is_caught_and_recovered(tmp_path):
+    events, scenes = run_with_fault(tmp_path, "bad_citation")
+    retry = next(e for e in events if e["type"] == "retry" and e.get("problems"))
+    assert (retry["scenario_id"], retry["role"]) == ("s1", "advocate")
+    assert "9.9" in retry["problems"][0]
+    assert scenes["s1"]["outcome"] == "covered"
+
+
+def test_injected_bad_citation_twice_becomes_unverified(tmp_path):
+    _, scenes = run_with_fault(tmp_path, "bad_citation_twice")
+    assert scenes["s1"]["outcome"] == "unverified"
+    assert any("9.9" in n for n in scenes["s1"]["notes"])
+
+
+def test_injected_timeout_makes_only_that_scene_incomplete(tmp_path):
+    _, scenes = run_with_fault(tmp_path, "timeout")
+    assert scenes["s1"]["outcome"] == "incomplete"
+    assert scenes["s2"]["outcome"] == "disputed"

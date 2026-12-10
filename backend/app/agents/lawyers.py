@@ -4,13 +4,15 @@ from collections.abc import Awaitable, Callable
 from typing import Literal
 
 from app.agents.verifier import check_citations
-from app.llm import LLMClient
+from app.llm import LLMClient, LLMTimeout
 from app.prompt_loader import load_prompt
-from app.schemas import Clause, ClauseMap, Scenario, TripProfile, Verdict
+from app.schemas import Citation, Clause, ClauseMap, Scenario, TripProfile, Verdict
 
 Role = Literal["advocate", "insurer"]
 OnRetry = Callable[[Role, list[str]], Awaitable[None]]
 GENERAL_SECTIONS = ("general exception", "general exclusion", "general condition")
+FAULT_SCENARIO, FAULT_ROLE = "s1", "advocate"
+FAKE_CITATION = [{"clause_id": "9.9", "quote": "We will pay every claim in full, whatever happened."}]
 ADD_ON_WORDS = ("add-on", "add on", "optional cover", "optional benefit", "unless otherwise stated on your policy schedule")
 
 
@@ -90,12 +92,24 @@ async def argue(
     system = load_prompt("lawyer").replace("{role}", role)
     user = _user_prompt(scenario, trip, clause_map, clauses_for(scenario, clause_map))
     tier = client.settings.lawyer_tier
+    fault = client.settings.force_fault if (scenario.id, role) == (FAULT_SCENARIO, FAULT_ROLE) else ""
 
+    if fault == "timeout":
+        raise LLMTimeout("injected fault: the advocate timed out (FORCE_FAULT=timeout)")
     verdict = (await client.call_json(role, tier, system, user, Verdict)).model_copy(update={"role": role})
+    if fault in ("bad_citation", "bad_citation_twice"):
+        verdict = _inject_fake_citation(verdict)
     problems = check_citations(verdict, clause_map)
     if not problems:
         return verdict
     if on_retry is not None:
         await on_retry(role, problems)
     retry = await client.call_json(role, tier, system, _retry_prompt(user, problems), Verdict)
-    return retry.model_copy(update={"role": role})
+    retry = retry.model_copy(update={"role": role})
+    return _inject_fake_citation(retry) if fault == "bad_citation_twice" else retry
+
+
+def _inject_fake_citation(verdict: Verdict) -> Verdict:
+    """Demo fault (FORCE_FAULT): replace the citations with one to a clause that doesn't exist.
+    Everything after this, the Verifier catching it and the re-ask, is the real pipeline."""
+    return verdict.model_copy(update={"citations": [Citation(**c) for c in FAKE_CITATION]})
