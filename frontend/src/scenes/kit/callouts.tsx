@@ -16,13 +16,13 @@ export function VerdictCallout({ outcome, label }: { outcome: Outcome; label?: s
 }
 
 /** A cited clause; opens the "Read more" drawer. */
-export function ClauseChip({ id, section, page, onOpen }: { id: string; section: string; page: number; onOpen?: () => void }) {
+export function ClauseChip({ title, section, page, onOpen }: { title: string; section?: string; page: number; onOpen?: () => void }) {
   return (
     <button type="button" onClick={onOpen}
       className="inline-flex items-center gap-2 rounded-full border border-gold/60 bg-paper/90 px-3 py-1 text-sm text-ink hover:bg-gold/10">
       <span aria-hidden>📄</span>
-      <span className="font-semibold text-gold">Clause {id}</span>
-      <span className="text-muted">{section} · PDF page {page}</span>
+      <span className="font-semibold text-gold">{title}</span>
+      <span className="text-muted">{section ? `${section} · ` : ""}PDF page {page}</span>
     </button>
   );
 }

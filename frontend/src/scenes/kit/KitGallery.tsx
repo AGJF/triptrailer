@@ -81,7 +81,8 @@ const SECTIONS: Record<string, () => ReactNode> = {
         <VerdictCallout outcome="vague" label="Policy gives two different limits" />
       </div>
       <div className="flex flex-col items-start gap-4 rounded-[16px] border border-line bg-panel p-4">
-        <ClauseChip id="2.1" section="Medical expenses overseas" page={1} />
+        <ClauseChip title="Clause 2.1" section="Medical expenses overseas" page={1} />
+        <ClauseChip title="Definition: “you”" page={1} />
         <DoNowCallout steps={["Keep all original medical receipts", "Call the assistance line before admission"]} />
         <SpeechBubble who="Advocate" text="Daily medication isn't a flare-up." />
         <div className="self-end"><SpeechBubble who="Insurer" text="It's a pre-existing condition." tail="right" /></div>

@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Scene } from "../lib/types";
 import { beatsFor, type Beat } from "./beats";
+import { clauseTitle, decidingClause, isDefinition, orderClauses, rejectionText, shortQuote } from "./clauses";
 import { Background } from "./kit/backgrounds";
 import { ClauseChip, DoNowCallout, VerdictCallout } from "./kit/callouts";
 import { Checker, Traveller, type CheckerState } from "./kit/characters";
@@ -45,6 +46,8 @@ export function SceneView({ scene, onFinished, freezeAtBeat }: { scene: Scene; o
   const checker: CheckerState | null = !beats.includes("checker_scans") || !shown("checker_scans") ? null
     : shown("citation_accepted") ? "accept" : shown("citation_rejected") ? "reject" : "scan";
   const pose = scene.outcome === "covered" && shown("verdict") ? "happy" : scene.pose;
+  const clauses = useMemo(() => orderClauses(scene.clauses), [scene.clauses]);
+  const reason = decidingClause(scene);
   const enter = reduced ? { x: 0 } : { x: -700 };
 
   return (
@@ -74,20 +77,26 @@ export function SceneView({ scene, onFinished, freezeAtBeat }: { scene: Scene; o
             )}
           </svg>
 
-          <p className="absolute left-4 top-4 rounded-full bg-paper/80 px-3 py-1 text-sm font-semibold uppercase tracking-[0.2em] text-gold">
+          <p className="absolute left-4 top-4 rounded-full border border-line bg-paper/90 px-3 py-1 text-sm font-semibold uppercase tracking-[0.2em] text-gold">
             {scene.setting}
           </p>
 
           <AnimatePresence>
             {(shown("verdict") || shown("outcome_label")) && (
-              <motion.div key="verdict" className="absolute right-4 top-4 origin-top-right scale-75 sm:scale-100"
+              <motion.div key="verdict" className="absolute right-4 top-4 flex origin-top-right scale-75 flex-col items-end sm:scale-100"
                 initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0.4 }}>
                 <VerdictCallout outcome={scene.outcome} label={scene.label} />
+                {reason && (
+                  <p className="mt-2 rounded-[12px] border border-line bg-paper px-3 py-2 text-sm text-ink">
+                    “{shortQuote(reason.quote, 48)}” <span className="font-semibold text-gold">· {clauseTitle(reason)}</span>
+                  </p>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
 
-          {checker && <CheckerNote state={checker} retrying={shown("lawyer_retries") && !shown("citation_accepted")} />}
+          {checker && <CheckerNote state={checker} rejected={rejectionText(scene.citation_fixes[0])}
+            retrying={shown("lawyer_retries") && !shown("citation_accepted")} />}
         </div>
 
         <motion.p initial={false} animate={{ opacity: shown("event") ? 1 : 0, y: shown("event") ? 0 : 16 }}
@@ -101,7 +110,10 @@ export function SceneView({ scene, onFinished, freezeAtBeat }: { scene: Scene; o
         <Reveal when={shown("money") || shown("reason")}><MoneyBar scene={scene} /></Reveal>
         <Reveal when={shown("clause_chip")}>
           <div className="flex flex-wrap gap-2">
-            {scene.clauses.map((clause) => <ClauseChip key={clause.id} id={clause.id} section={clause.section} page={clause.page} />)}
+            {clauses.map((clause) => (
+              <ClauseChip key={clause.id} title={clauseTitle(clause)} section={isDefinition(clause) ? undefined : clause.section}
+                page={clause.page} />
+            ))}
           </div>
         </Reveal>
         <Reveal when={shown("do_now")}><DoNowCallout steps={scene.do_now} /></Reveal>
@@ -111,9 +123,9 @@ export function SceneView({ scene, onFinished, freezeAtBeat }: { scene: Scene; o
 }
 
 /** What the checker is saying while it checks a citation. */
-function CheckerNote({ state, retrying }: { state: CheckerState; retrying: boolean }) {
+function CheckerNote({ state, rejected, retrying }: { state: CheckerState; rejected: string; retrying: boolean }) {
   const text = retrying ? "↻ The lawyer tries again with a real clause…"
-    : state === "reject" ? "✗ Not in your policy" : state === "accept" ? "✓ Found in your policy" : "Checking the quote…";
+    : state === "reject" ? rejected : state === "accept" ? "✓ Found in your policy" : "Checking the quote…";
   const tone = retrying ? "border-gold text-gold" : state === "reject" ? "border-notcovered text-notcovered"
     : state === "accept" ? "border-covered text-covered" : "border-line text-ink";
   return (

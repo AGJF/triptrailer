@@ -32,6 +32,14 @@ export interface ClauseRef {
   page: number;
   text: string;
   quote: string;
+  type?: "benefit" | "exclusion" | "condition" | "limit" | "definition" | null;
+}
+
+/** A citation the Verifier rejected and sent back to the lawyer. */
+export interface CitationFix {
+  role: "advocate" | "insurer";
+  clause_id: string;
+  problem: "no_such_clause" | "quote_not_found";
 }
 
 export interface MoneyMeter {
@@ -51,6 +59,7 @@ export interface Dispute {
 
 export interface Scene {
   scenario_id: string;
+  day?: number | null;
   outcome: Outcome;
   label: string | null;
   background_id: string;
@@ -65,7 +74,7 @@ export interface Scene {
   notes: string[];
   dispute: Dispute | null;
   unverified_reason: "citation" | "zero_payout" | "no_benefit" | null;
-  citation_fixes: string[];
+  citation_fixes: CitationFix[];
 }
 
 export interface RunLabels {

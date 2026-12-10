@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button, Page, Title } from "../components/ui";
 import { OUTCOME_STYLE } from "../lib/outcomes";
 import type { RunResult } from "../lib/types";
+import { scenesByDay } from "../scenes/clauses";
 import { SceneView } from "../scenes/SceneView";
 
 /** The premiere: plays the run's scenes one at a time. */
 export function Movie({ result, startAt = 0, freezeAtBeat }: { result: RunResult; startAt?: number; freezeAtBeat?: number }) {
-  const [index, setIndex] = useState(Math.max(0, Math.min(startAt, result.scenes.length - 1)));
-  const scene = result.scenes[index];
+  const scenes = useMemo(() => scenesByDay(result.scenes), [result.scenes]);
+  const [index, setIndex] = useState(Math.max(0, Math.min(startAt, scenes.length - 1)));
+  const scene = scenes[index];
   const plan = result.plan ? ` · ${result.plan} plan${result.plan_assumed ? " (assumed)" : ""}` : "";
 
   return (
@@ -24,7 +26,7 @@ export function Movie({ result, startAt = 0, freezeAtBeat }: { result: RunResult
       <nav className="mt-6 flex items-center justify-between gap-3" aria-label="Scenes">
         <Button variant="secondary" onClick={() => setIndex((i) => i - 1)} disabled={index === 0}>← Back</Button>
         <ol className="flex gap-2">
-          {result.scenes.map((s, i) => (
+          {scenes.map((s, i) => (
             <li key={s.scenario_id}>
               <button type="button" onClick={() => setIndex(i)} aria-current={i === index ? "step" : undefined}
                 aria-label={`Scene ${i + 1}: ${OUTCOME_STYLE[s.outcome].label}`}
@@ -32,7 +34,7 @@ export function Movie({ result, startAt = 0, freezeAtBeat }: { result: RunResult
             </li>
           ))}
         </ol>
-        <Button onClick={() => setIndex((i) => i + 1)} disabled={index === result.scenes.length - 1}>Next →</Button>
+        <Button onClick={() => setIndex((i) => i + 1)} disabled={index === scenes.length - 1}>Next →</Button>
       </nav>
     </Page>
   );

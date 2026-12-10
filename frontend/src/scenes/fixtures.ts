@@ -36,7 +36,7 @@ export const FIXTURES = {
   }),
   coveredWithFix: makeScene("covered", {
     money: { estimated_cost_sgd: 1800, insurer_pays_sgd: 1700, you_pay_sgd: 100, excess_sgd: 100 },
-    citation_fixes: ["advocate: clause 9.9 does not exist in this policy"],
+    citation_fixes: [{ role: "advocate", clause_id: "9.9", problem: "no_such_clause" }],
   }),
   partial: makeScene("partial", {
     money: { estimated_cost_sgd: 2500, insurer_pays_sgd: 2000, you_pay_sgd: 500, excess_sgd: 100 },
@@ -62,7 +62,7 @@ export const FIXTURES = {
     notes: ["Clause Section 19: Summary table: S$600 per article (Plus). Clause text: S$700 for any article."],
   }),
   unverifiedCitation: makeScene("unverified", {
-    unverified_reason: "citation", citation_fixes: ["advocate: clause 9.9 does not exist in this policy"],
+    unverified_reason: "citation", citation_fixes: [{ role: "advocate", clause_id: "9.9", problem: "no_such_clause" }],
     notes: ["advocate: clause 9.9 does not exist in this policy"],
   }),
   unverifiedZeroPayout: makeScene("unverified", {

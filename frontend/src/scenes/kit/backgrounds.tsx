@@ -31,9 +31,9 @@ export function Outdoor() {
       {STARS.map((s, i) => (
         <circle key={i} cx={s.x} cy={s.y} r={s.r} className="fill-ink/50" />
       ))}
-      <circle cx={1300} cy={170} r={110} className="fill-gold/5" />
-      <circle cx={1300} cy={170} r={80} className="fill-gold/10" />
-      <circle cx={1300} cy={170} r={56} className="fill-gold/90" />
+      <circle cx={740} cy={170} r={110} className="fill-gold/5" />
+      <circle cx={740} cy={170} r={80} className="fill-gold/10" />
+      <circle cx={740} cy={170} r={56} className="fill-gold/90" />
       {FAR.map(([x, h], i) => (
         <rect key={i} x={x} y={GROUND_Y - h} width={120} height={h} className="fill-line/60" />
       ))}
