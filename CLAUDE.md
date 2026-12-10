@@ -76,7 +76,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
    - If the LLM's payout differs from the computed one by more than 5%, add a verifier note.
    - When a limit lowers the payout, add a note naming it: "Pays up to the policy limit of $X.", "Pays up to $X for any one item." or "Capped at the policy limit of $X." Notes are written for the user; the frontend shows them as written and never matches on their wording.
    - Every `unverified` scene records why in `unverified_reason`: `citation` (still invalid after the re-ask), `zero_payout` (covered but the numbers give $0) or `no_benefit` (covered but no benefit clause cited). Only `citation` plays the magnifier beat, ending on ✗.
-   - `citation_fixes` lists every citation problem the Verifier caught and sent back, so the trailer can play the ✗ → retry → ✓ beat.
+   - `citation_fixes` lists every citation problem the Verifier caught and sent back (`role`, `clause_id`, `problem`: `no_such_clause` or `quote_not_found`), so the trailer can play the ✗ → retry → ✓ beat and name the rejected clause ("✗ Clause 9.9 — not in your policy").
 5. Scene outcome, first matching rule wins:
    1. Timeout or rate limit → `incomplete`.
    2. A citation still invalid after the retry → `unverified`.
@@ -123,6 +123,8 @@ Required Verifier test cases (write these first, from the policy, not from the i
 - Invalid citation is animated too: the checker's magnifier scans the policy, red ✗ "Not in your policy", the agent retries, green ✓.
 - Every scene has a "Read more" drawer with the full clause text and, for disputes, the full arguments.
 - Pages are always PDF pages (from the `--- page N ---` markers), never the policy's printed page numbers. The drawer labels them "PDF page 19", and the label is a link that opens the uploaded PDF at that page (`#page=19`).
+- Scenes play in trip order by `day` (D30); the result data keeps the Scriptwriter's likelihood order.
+- Clause chips: benefit clauses first, definitions last. Definitions are named by their term ('Definition: "you"'), never by the Reader's internal id. A not covered verdict shows its deciding quote in one line under the verdict, with its clause.
 - Player controls: next/back, scene dots, autoplay (pauses on disputed, vague and depends scenes, which ask the user to act; D25), arrow keys.
 
 ## Scene kit scope (build in this order)
