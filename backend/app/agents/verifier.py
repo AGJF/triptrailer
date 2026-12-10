@@ -106,7 +106,7 @@ def verify_scene(
 
     # 1. A lawyer never answered (timeout or rate limit).
     if advocate is None or insurer is None:
-        notes.append("A lawyer agent did not finish in time.")
+        notes.append("A lawyer agent could not finish.")
         return _scene(scenario, advocate, insurer, "incomplete", notes)
 
     # 2. A citation is still invalid after the re-ask.
@@ -124,15 +124,18 @@ def verify_scene(
     if advocate.wording_unclear and insurer.wording_unclear:
         return _scene(scenario, advocate, insurer, "vague", notes, label="Vague policy")
 
-    # 4. The lawyers disagree.
-    if advocate.outcome != insurer.outcome:
+    # 4. The lawyers disagree on whether the policy pays (D19). Covered vs partial is a money
+    # question, which the code settles below, so it is not a dispute.
+    pays = {advocate.outcome != "not_covered", insurer.outcome != "not_covered"}
+    if len(pays) > 1:
         return _scene(scenario, advocate, insurer, "disputed", notes)
 
     # 5. They agree, but the answer hinges on a fact the traveller knows.
     if advocate.depends_on or insurer.depends_on:
         return _scene(scenario, advocate, insurer, "depends", notes)
 
-    agreed = advocate.outcome
+    # If they split covered/partial and no payout can be computed, keep the cautious label.
+    agreed = advocate.outcome if advocate.outcome == insurer.outcome else "partial"
     cost = scenario.estimated_cost_sgd
 
     # 6. Per-item limits that vary by item type: keep the label, compute nothing.

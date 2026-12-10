@@ -154,6 +154,22 @@ def test_vague_beats_disputed_when_both_flag_the_wording():
     assert verify_scene(scenario(1500), adv, ins, DEMOSURE).outcome == "vague"
 
 
+def test_covered_vs_partial_is_agreement_and_code_picks_the_label():
+    # D19: lawyers decide whether the policy pays; the code decides how much (D7).
+    adv = verdict("advocate", "covered", MEDICAL, payout=1400)
+    ins = verdict("insurer", "partial", MEDICAL, payout=1400)
+    scene = verify_scene(scenario(1500), adv, ins, DEMOSURE)
+    assert (scene.outcome, scene.payout_sgd) == ("covered", 1400)
+    assert any("You pay $100 excess" in n for n in scene.verifier_notes)
+
+
+def test_covered_vs_partial_without_computable_payout_keeps_the_cautious_label():
+    cites = [("x.1", "We will pay reasonable costs to rebook your trip.")]
+    adv, ins = verdict("advocate", "covered", cites), verdict("insurer", "partial", cites)
+    scene = verify_scene(scenario(900, clause_ids=["x.1"]), adv, ins, DEMOSURE)
+    assert (scene.outcome, scene.payout_sgd) == ("partial", None)
+
+
 def test_agreed_but_depends_on_a_fact():
     adv, ins = both("covered", MEDICAL, depends_on="Were you treated for asthma in the last 12 months?")
     assert verify_scene(scenario(1500), adv, ins, DEMOSURE).outcome == "depends"
