@@ -217,3 +217,11 @@ def test_plan_detector_rejects_non_travel_document():
     client, _ = make_client([{"is_travel_policy": False, "plans": []}])
     with pytest.raises(NotTravelPolicy):
         asyncio.run(detect_plans(client, [Page(1, "a home insurance brochure")]))
+
+
+def test_conflict_note_reaches_the_clause_map(tmp_path):
+    note = "Summary table: S$600 per article (Plus). Clause text: S$700 for any article."
+    numbers = {"clauses": [{"id": "4.1", "max_sgd": 3000, "conflict_note": note}]}
+    client, _ = make_client([TEXT_MAP, numbers])
+    clause = read(client, tmp_path, plan="Plus").get("4.1")
+    assert (clause.amount_sgd, clause.max_sgd, clause.conflict_note) == (None, 3000, note)

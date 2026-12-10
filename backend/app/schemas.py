@@ -44,6 +44,9 @@ class Clause(BaseModel):
     not_covered_on_plan: bool = Field(
         default=False, description='True if the policy says "Not Covered" for this benefit under the chosen plan'
     )
+    conflict_note: str | None = Field(
+        default=None, description="Set when the policy states two different numbers for the same limit"
+    )
     text: str = Field(min_length=1, description="Clause text copied from the policy")
 
 
@@ -90,6 +93,10 @@ class ClauseNumbers(BaseModel):
     max_sgd: Money | None = None
     excess_sgd: Money | None = None
     not_covered_on_plan: bool = False
+    conflict_note: str | None = Field(
+        default=None,
+        description='Both conflicting numbers and where each is printed, e.g. "Summary table: S$600 per article (Plus). Clause text: S$700 for any article."',
+    )
 
 
 class ClauseNumbersList(BaseModel):
@@ -148,10 +155,10 @@ class Scenario(BaseModel):
     event: str = Field(min_length=1, description="One-sentence story beat")
     why_likely: str
     estimated_cost_sgd: Money
-    delay_hours: float | None = Field(
+    duration_hours: float | None = Field(
         default=None,
         ge=0,
-        description="Length of the delay in this scenario, for time-based benefits",
+        description="Hours a time-based benefit counts: a delay, a hospital stay, a quarantine",
     )
     clause_ids: list[str] = Field(min_length=1)
 

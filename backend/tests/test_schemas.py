@@ -71,6 +71,12 @@ def test_clause_defaults_to_covered_on_plan():
     assert make_clause().not_covered_on_plan is False
 
 
+def test_clause_carries_conflict_note():
+    clause = make_clause(conflict_note="Summary table: S$600 per article (Plus). Clause text: S$700 for any article.")
+    assert "S$700" in clause.conflict_note
+    assert make_clause().conflict_note is None
+
+
 def test_clause_map_rejects_duplicate_ids():
     with pytest.raises(ValidationError, match="4.2"):
         ClauseMap(is_travel_policy=True, clauses=[make_clause(), make_clause()])
@@ -107,13 +113,13 @@ def test_clause_rejects_zero_hour_blocks():
         make_clause(per_hours=0)
 
 
-def test_scenario_accepts_delay_hours():
-    assert make_scenario(delay_hours=9).delay_hours == 9
+def test_scenario_accepts_duration_hours():
+    assert make_scenario(duration_hours=48).duration_hours == 48
 
 
 def test_scenario_rejects_negative_delay():
     with pytest.raises(ValidationError):
-        make_scenario(delay_hours=-1)
+        make_scenario(duration_hours=-1)
 
 
 def test_scenario_needs_at_least_one_clause():

@@ -20,6 +20,7 @@ For each clause in the list, using the chosen plan's column only. Each field has
 - `max_sgd`: the overall maximum for this benefit. If the benefit has a single cap and no per-unit amount, put that cap here.
 - `excess_sgd`: the amount the traveller pays first on each claim. If an excess is stated in a separate clause that applies to a whole section or benefit (for example "You must pay the first $100 of each claim under this section"), put that amount in `excess_sgd` on every benefit clause in that section, as well as on the excess clause itself.
 - `not_covered_on_plan`: `true` if the policy says this benefit is "Not Covered" (or does not apply) under the chosen plan. Leave its amounts `null`. Otherwise `false`.
+- `conflict_note`: if the policy states two different numbers for the same limit under the chosen plan (for example the summary table and the clause text disagree), leave that field `null` and write both numbers and where each is printed, for example `"Summary table: S$600 per article (Plus). Clause text: S$700 for any article."`. Otherwise `null`.
 
 Never invent a number:
 - Use only numbers printed in the pages or in the clause text. If the policy does not state a number, use `null`.
@@ -32,7 +33,7 @@ Never invent a number:
 Return one JSON object and nothing else. Numbers are plain numbers: `100`, not `"S$100"`. Missing values are `null`, never `0`.
 
 ```
-{"clauses": [{"id": "Section 16", "amount_sgd": 100, "per_hours": 6, "max_sgd": 1000, "excess_sgd": null, "not_covered_on_plan": false}]}
+{"clauses": [{"id": "Section 16", "amount_sgd": 100, "per_hours": 6, "max_sgd": 1000, "excess_sgd": null, "not_covered_on_plan": false, "conflict_note": null}]}
 ```
 
 ## Example
