@@ -225,3 +225,27 @@ def test_conflict_note_reaches_the_clause_map(tmp_path):
     client, _ = make_client([TEXT_MAP, numbers])
     clause = read(client, tmp_path, plan="Plus").get("4.1")
     assert (clause.amount_sgd, clause.max_sgd, clause.conflict_note) == (None, 3000, note)
+
+
+def test_index_entries_are_not_kept_as_definitions(tmp_path):
+    from app.agents.reader import is_empty_definition
+
+    index_entry = ClauseText(id="def-extreme-sport", section="Words with special meaning", page=3,
+                             type="definition", text="Extreme sport")
+    repeats_term = ClauseText(id="def-trip", section="Trip", page=3, type="definition", text="Trip.")
+    real = ClauseText(id="def-extreme-sport-2", section="Extreme sport", page=45, type="definition",
+                      text="Refers to activities that involve a high level of inherent risk.")
+    short_exclusion = ClauseText(id="x", section="Exclusions", page=9, type="exclusion", text="War.")
+    assert is_empty_definition(index_entry)
+    assert is_empty_definition(repeats_term)
+    assert not is_empty_definition(real)
+    assert not is_empty_definition(short_exclusion)
+
+
+def test_reader_drops_index_definitions(tmp_path):
+    index_entry = {"id": "def-extreme-sport", "section": "Words with special meaning", "page": 1,
+                   "type": "definition", "text": "Extreme sport"}
+    client, _ = make_client([dict(TEXT_MAP, clauses=[index_entry, *TEXT_MAP["clauses"]]), NUMBERS])
+    clause_map = read(client, tmp_path)
+    assert clause_map.get("def-extreme-sport") is None
+    assert clause_map.get("2.1") is not None

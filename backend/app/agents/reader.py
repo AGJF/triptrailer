@@ -42,7 +42,7 @@ from app.settings import REPO_ROOT, Settings
 from app.text import normalise_for_match
 
 CACHE_DIR = REPO_ROOT / "cache" / "clause_maps"
-CHUNKING_VERSION = "1"
+TEXT_PASS_VERSION = "2"  # bump when chunking, merging or filtering code changes
 PLAN_DETECTOR_PAGES = 12
 CHUNK_TARGET_PAGES = 10
 CHUNK_SLACK_PAGES = 5
@@ -70,7 +70,7 @@ def _pdf_hash(pdf_bytes: bytes) -> str:
 
 
 def text_cache_key(pdf_bytes: bytes, model: str) -> str:
-    return f"{_pdf_hash(pdf_bytes)}_text_{model.replace('/', '_')}_{prompt_hash('reader')}_c{CHUNKING_VERSION}"
+    return f"{_pdf_hash(pdf_bytes)}_text_{model.replace('/', '_')}_{prompt_hash('reader')}_v{TEXT_PASS_VERSION}"
 
 
 def numbers_cache_key(pdf_bytes: bytes, text_model: str, plan: str, numbers_model: str) -> str:
@@ -133,6 +133,15 @@ def merge_chunks(results: list[ClauseTextMap]) -> list[ClauseText]:
     return merged
 
 
+def is_empty_definition(clause: ClauseText) -> bool:
+    """A "definition" with no meaning in it, such as a word copied from an index of defined terms."""
+    if clause.type != "definition":
+        return False
+    text = normalise_for_match(clause.text).strip(" .:\"'")
+    term = normalise_for_match(clause.section).strip(" .:\"'")
+    return len(text.split()) <= 3 or text == term
+
+
 # Grounding
 
 
@@ -191,7 +200,7 @@ async def read_texts(client: LLMClient, pages: list[Page]) -> tuple[str | None, 
 
     results = await asyncio.gather(*(read_chunk(i, c) for i, c in enumerate(chunks)))
     policy_name = next((r.policy_name for r in results if r.policy_name), None)
-    clauses = merge_chunks(list(results))
+    clauses = [c for c in merge_chunks(list(results)) if not is_empty_definition(c)]
 
     bad_ids = ungrounded_clause_ids(clauses, pages)
     if bad_ids:

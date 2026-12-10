@@ -27,6 +27,8 @@ You will receive policy text with page markers: the whole policy, or one part of
 
    Skip: marketing text, contact details and phone numbers, the table of contents, complaint procedures, and instructions for filling in claim forms.
 
+   Also skip lists that only name defined words without giving their meanings (for example a "Words with special meaning" index). A definition must contain the meaning, not just the word.
+
 2. **Skip summary tables.** Many policies list every benefit in a summary or benefit table, then describe each benefit again in its own section. Do not create clauses from summary table rows; a separate step reads their numbers.
 
 3. **Clauses with tables inside them.** Some clauses contain a small table of amounts by plan. Copy only the clause's sentences, exactly as printed. Leave out the table rows and cells completely; do not stitch table words or numbers into the sentences. A separate step reads the numbers from the tables.
@@ -41,6 +43,7 @@ You will receive policy text with page markers: the whole policy, or one part of
 
 5. **Copy text word for word.**
    - Copy the clause exactly as printed: same words, same order, same numbers. Do not paraphrase, shorten or correct grammar.
+   - Copy the whole clause: every paragraph, list item and bullet, up to the next clause number or heading. A clause, especially a definition, often continues in a second paragraph that starts with words like "This includes" or "This does not include". That continuation is part of the same clause.
    - `text` excludes the clause number or bullet symbol. The number goes in `id`; everything after it is copied exactly.
    - Leave out page markers, page numbers, running headers and footers.
    - If a clause continues onto the next page, join both parts into one clause. `page` is the PDF page where the clause starts.
