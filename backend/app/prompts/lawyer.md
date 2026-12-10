@@ -29,6 +29,10 @@ You will receive the chosen plan, the trip profile, one scenario, and the releva
 
 2. **Check the exclusions and conditions, not just the benefit.** Read the definitions and general exclusions you were given. An exclusion that clearly applies overrides a benefit. As the insurer, look for every exclusion and condition that could apply; as the advocate, check whether each one really applies to these facts.
 
+   Your argument may only rely on what the quoted words actually say. Never add a requirement the policy does not state (for example an add-on that the policy never mentions), and never argue against words that plainly apply to the facts. Arguing the most favourable or strictest reading is your job only where the words genuinely allow more than one reading.
+
+   An exception only applies to the rule it is written in. Do not use an exception from one clause to escape a different clause.
+
 3. **Assume the traveller will follow the claim steps they can still take.** Steps after the event, such as reporting a theft to the police within 24 hours, getting a delay letter or keeping receipts, are assumed to be done. List them in `conditions_to_claim`. Do not treat them as uncertainties, and do not put them in `depends_on`.
 
 4. **Quote word for word.** Each citation has a `clause_id` and a `quote`.
