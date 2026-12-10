@@ -18,8 +18,14 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 
 ## LLM
 - All LLM calls go through `backend/app/llm.py` (validation, retries, tracing, record/replay). Never call a provider SDK anywhere else.
-- Provider chosen by `LLM_PROVIDER` (default `gemini`, free tier). Models from `MODEL_SMART` (Reader, lawyers) and `MODEL_FAST` (Scriptwriter, Director, trip parser).
-- Free-tier limits: cap parallel calls with `MAX_CONCURRENT_CALLS`, retry rate-limit errors (429) with exponential backoff.
+- Provider chosen by `LLM_PROVIDER` (default `gemini`, free tier). Two models: `MODEL_SMART` (about 20 requests a day) and `MODEL_FAST` (about 500 a day).
+- Model per role: Reader uses `MODEL_READER` (default smart); lawyers use `MODEL_LAWYERS` (default fast, smart only for the live demo); Plan detector, Trip parser, Scriptwriter and Director always use fast.
+- The Reader makes one call for the whole policy (no chunking). Its clause map is cached in `cache/` keyed by PDF hash + plan + Reader prompt version + model, so each policy is read once.
+- The Director writes all scenes in one call, not one call per scene.
+- Free-tier limits: a per-model rate limiter (`RPM_SMART`, `RPM_FAST`) queues calls above the per-minute limit; `MAX_CONCURRENT_CALLS` caps parallel calls; retry 429, 5xx and timeouts with exponential backoff and jitter (max 3); fail fast on 401/403.
+- Daily quotas reset at 4 pm Singapore time. On demo day, run nothing before the live run; REPLAY is the backup.
+- Trace every call: role, model, input/output tokens, latency, attempt, outcome. Tokens and seconds are the main numbers; cost is shown next to them as "est. cost at paid-tier prices" from the `PRICE_*` settings.
+- Tests use `FakeLLM` (scripted responses) instead of the real provider. `FORCE_FAULT` reuses the same mechanism. Real Gemini is only used for live runs and `npm run eval`.
 - Agent outputs are JSON validated against the Pydantic schema; on invalid JSON, re-ask once with the validation error.
 - Prompts live in `backend/app/prompts/*.md`, one file per agent, never as inline strings.
 
