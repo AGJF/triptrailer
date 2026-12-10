@@ -33,3 +33,7 @@ runs/*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Screen recordings (too large for git; link them from the README instead)
+*.mp4
+*.mov
