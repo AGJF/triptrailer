@@ -1,5 +1,6 @@
 """Typed contracts passed between the agents and to the frontend."""
 
+import re
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -237,6 +238,38 @@ class Verdict(BaseModel):
 # Verifier (code, no LLM)
 
 
+class CitationFix(BaseModel):
+    """One citation problem the Verifier caught and sent back to a lawyer."""
+
+    role: Literal["advocate", "insurer"]
+    clause_id: str
+    problem: Literal["no_such_clause", "quote_not_found"]
+
+    @property
+    def message(self) -> str:
+        if self.problem == "no_such_clause":
+            return f"{self.role}: clause {self.clause_id} does not exist in this policy"
+        return f"{self.role}: quote not found in clause {self.clause_id}"
+
+
+LEGACY_FIX = re.compile(r"(advocate|insurer): (?:clause (\S+) does not exist|quote not found in clause (\S+))")
+
+
+def _upgrade_fixes(fixes: list) -> list:
+    """Runs recorded before CitationFix stored each problem as its message; rebuild those."""
+    upgraded = []
+    for fix in fixes:
+        if isinstance(fix, str):
+            match = LEGACY_FIX.search(fix)
+            if match is None:
+                continue
+            role, missing, misquoted = match.groups()
+            fix = {"role": role, "clause_id": missing or misquoted,
+                   "problem": "no_such_clause" if missing else "quote_not_found"}
+        upgraded.append(fix)
+    return upgraded
+
+
 class VerifiedScene(BaseModel):
     scenario: Scenario
     outcome: SceneOutcome
@@ -250,7 +283,7 @@ class VerifiedScene(BaseModel):
     insurer: Verdict | None = None
     verifier_notes: list[str] = Field(default_factory=list)
     unverified_reason: UnverifiedReason | None = None
-    citation_fixes: list[str] = Field(
+    citation_fixes: list[CitationFix] = Field(
         default_factory=list, description="Citation problems the Verifier caught and sent back to a lawyer"
     )
 
@@ -301,10 +334,12 @@ class ClauseRef(BaseModel):
     page: int
     text: str
     quote: str
+    type: ClauseType | None = None
 
 
 class Scene(BaseModel):
     scenario_id: str
+    day: int | None = None
     outcome: SceneOutcome
     label: str | None = None
     background_id: str
@@ -319,7 +354,12 @@ class Scene(BaseModel):
     notes: list[str] = Field(default_factory=list)
     dispute: Dispute | None = None
     unverified_reason: UnverifiedReason | None = None
-    citation_fixes: list[str] = Field(default_factory=list)
+    citation_fixes: list[CitationFix] = Field(default_factory=list)
+
+    @field_validator("citation_fixes", mode="before")
+    @classmethod
+    def _legacy_fixes(cls, value):
+        return _upgrade_fixes(value) if isinstance(value, list) else value
 
 
 class RunResult(BaseModel):

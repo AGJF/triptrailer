@@ -7,7 +7,7 @@ import math
 
 from rapidfuzz import fuzz
 
-from app.schemas import Clause, ClauseMap, Scenario, Verdict, VerifiedScene
+from app.schemas import CitationFix, Clause, ClauseMap, Scenario, Verdict, VerifiedScene
 from app.text import normalise_for_match
 
 QUOTE_MIN_RATIO = 90
@@ -15,18 +15,18 @@ PAYOUT_TOLERANCE = 0.05
 BENEFIT_TYPES = ("benefit",)
 
 
-def check_citations(verdict: Verdict, clause_map: ClauseMap) -> list[str]:
+def check_citations(verdict: Verdict, clause_map: ClauseMap) -> list[CitationFix]:
     """Problems with a lawyer's citations; an empty list means every citation is valid."""
-    problems = []
+    problems: list[CitationFix] = []
     for citation in verdict.citations:
         clause = clause_map.get(citation.clause_id)
         if clause is None:
-            problems.append(f"{verdict.role}: clause {citation.clause_id} does not exist in this policy")
+            problems.append(CitationFix(role=verdict.role, clause_id=citation.clause_id, problem="no_such_clause"))
             continue
         quote = normalise_for_match(citation.quote)
         text = normalise_for_match(clause.text)
         if quote not in text and fuzz.partial_ratio(quote, text) < QUOTE_MIN_RATIO:
-            problems.append(f"{verdict.role}: quote not found in clause {citation.clause_id}")
+            problems.append(CitationFix(role=verdict.role, clause_id=citation.clause_id, problem="quote_not_found"))
     return problems
 
 
@@ -126,7 +126,8 @@ def verify_scene(
     # 2. A citation is still invalid after the re-ask.
     problems = check_citations(advocate, clause_map) + check_citations(insurer, clause_map)
     if problems:
-        return _scene(scenario, advocate, insurer, "unverified", problems, unverified_reason="citation")
+        return _scene(scenario, advocate, insurer, "unverified", [p.message for p in problems],
+                      unverified_reason="citation")
 
     cited = _cited(advocate, clause_map) + _cited(insurer, clause_map)
     cost = scenario.estimated_cost_sgd

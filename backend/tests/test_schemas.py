@@ -229,3 +229,20 @@ def test_a_scene_recorded_before_citation_fixes_and_unverified_reason_still_load
     }
     scene = Scene.model_validate(old)
     assert scene.citation_fixes == [] and scene.unverified_reason is None
+
+
+def test_text_citation_fixes_from_older_runs_are_rebuilt():
+    from app.schemas import Scene
+
+    old = {
+        "scenario_id": "s1", "outcome": "covered", "background_id": "city", "pose": "standing", "props": [],
+        "setting": "Day 3 · Niseko", "caption": "You hurt your knee skiing",
+        "money": {"estimated_cost_sgd": 800, "insurer_pays_sgd": 700, "you_pay_sgd": 100},
+        "clauses": [{"id": "2.1", "section": "Medical", "page": 1, "text": "t", "quote": "t"}], "do_now": [],
+        "citation_fixes": ["advocate: advocate: clause 9.9 does not exist in this policy",
+                           "insurer: quote not found in clause 2.1", "something unrecognised"],
+    }
+    scene = Scene.model_validate(old)
+    assert [(f.role, f.clause_id, f.problem) for f in scene.citation_fixes] == [
+        ("advocate", "9.9", "no_such_clause"), ("insurer", "2.1", "quote_not_found")]
+    assert scene.day is None and scene.clauses[0].type is None

@@ -97,7 +97,7 @@ def assemble_scene(vs: VerifiedScene, d: DirectorOutput, clause_map: ClauseMap, 
             clause = clause_map.get(citation.clause_id)
             if clause and clause.id not in refs:
                 refs[clause.id] = ClauseRef(id=clause.id, section=clause.section, page=clause.page,
-                                            text=clause.text, quote=citation.quote)
+                                            text=clause.text, quote=citation.quote, type=clause.type)
     dispute = None
     if vs.outcome in DEBATE_OUTCOMES and d.dispute and vs.advocate and vs.insurer:
         dispute = Dispute(**d.dispute.model_dump(), advocate=vs.advocate, insurer=vs.insurer)
@@ -108,7 +108,7 @@ def assemble_scene(vs: VerifiedScene, d: DirectorOutput, clause_map: ClauseMap, 
     if clause_map.plan_assumed and clause_map.plan:
         notes.append(f"Assumed {clause_map.plan} plan. Check your policy schedule.")
     return Scene(
-        scenario_id=vs.scenario.id, outcome=vs.outcome, label=vs.label,
+        scenario_id=vs.scenario.id, day=vs.scenario.day, outcome=vs.outcome, label=vs.label,
         background_id=d.background_id, pose=d.pose, props=d.props,
         setting=scene_setting(vs, destination), caption=d.caption,
         money=MoneyMeter(estimated_cost_sgd=vs.scenario.estimated_cost_sgd, insurer_pays_sgd=vs.payout_sgd,

@@ -222,8 +222,14 @@ def test_injected_bad_citation_is_caught_and_recovered(tmp_path):
     assert (retry["scenario_id"], retry["role"]) == ("s1", "advocate")
     assert "9.9" in retry["problems"][0]
     assert scenes["s1"]["outcome"] == "covered"
-    assert scenes["s1"]["citation_fixes"] and "9.9" in scenes["s1"]["citation_fixes"][0]
+    assert scenes["s1"]["citation_fixes"] == [{"role": "advocate", "clause_id": "9.9", "problem": "no_such_clause"}]
     assert scenes["s2"]["citation_fixes"] == []
+
+
+def test_scenes_carry_their_day_and_clause_types_for_the_player(tmp_path):
+    _, scenes = run_with_fault(tmp_path, "")
+    assert scenes["s1"]["day"] == 2
+    assert scenes["s1"]["clauses"] and all(c["type"] for c in scenes["s1"]["clauses"])
 
 
 def test_injected_bad_citation_twice_becomes_unverified(tmp_path):

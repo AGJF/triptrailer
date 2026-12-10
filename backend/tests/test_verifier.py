@@ -87,12 +87,13 @@ def both(outcome: str, cites, payout=None, **flags):
 
 def test_citation_to_missing_clause_is_invalid():
     problems = check_citations(verdict("advocate", "covered", [("9.9", "We will pay everything")]), DEMOSURE)
-    assert problems and "9.9" in problems[0]
+    assert [(p.role, p.clause_id, p.problem) for p in problems] == [("advocate", "9.9", "no_such_clause")]
+    assert "9.9" in problems[0].message
 
 
 def test_reworded_quote_is_invalid():
     problems = check_citations(verdict("advocate", "covered", [("2.1", "The insurer covers all doctor bills abroad")]), DEMOSURE)
-    assert problems and "2.1" in problems[0]
+    assert [(p.clause_id, p.problem) for p in problems] == [("2.1", "quote_not_found")]
 
 
 def test_quote_survives_pdf_artefacts_and_partial_sentence():

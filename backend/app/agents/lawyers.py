@@ -6,10 +6,10 @@ from typing import Literal
 from app.agents.verifier import check_citations
 from app.llm import LLMClient, LLMTimeout
 from app.prompt_loader import load_prompt
-from app.schemas import Citation, Clause, ClauseMap, Scenario, TripProfile, Verdict
+from app.schemas import Citation, CitationFix, Clause, ClauseMap, Scenario, TripProfile, Verdict
 
 Role = Literal["advocate", "insurer"]
-OnRetry = Callable[[Role, list[str]], Awaitable[None]]
+OnRetry = Callable[[Role, list[CitationFix]], Awaitable[None]]
 GENERAL_SECTIONS = ("general exception", "general exclusion", "general condition")
 FAULT_SCENARIO, FAULT_ROLE = "s1", "advocate"
 FAKE_CITATION = [{"clause_id": "9.9", "quote": "We will pay every claim in full, whatever happened."}]
@@ -67,7 +67,7 @@ def _user_prompt(scenario: Scenario, trip: TripProfile, clause_map: ClauseMap, c
     )
 
 
-def _retry_prompt(user: str, problems: list[str]) -> str:
+def _retry_prompt(user: str, problems: list[CitationFix]) -> str:
     return (
         f"{user}\n\n"
         "The checker rejected your previous answer's citations:\n"

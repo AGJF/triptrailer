@@ -18,7 +18,7 @@ from app.agents.trip_parser import EmptyTrip, parse_trip
 from app.agents.verifier import verify_scene
 from app.llm import OVERLOADED_MESSAGE, LLMClient, LLMError, TransientError
 from app.pdf import PdfError
-from app.schemas import ClauseMap, RunLabels, RunResult, Scenario, TripProfile, VerifiedScene
+from app.schemas import CitationFix, ClauseMap, RunLabels, RunResult, Scenario, TripProfile, VerifiedScene
 
 Emit = Callable[..., Awaitable[None]]
 USER_ERRORS = (PdfError, NotTravelPolicy, EmptyTrip, LLMError)
@@ -29,12 +29,13 @@ STAGE_OF_ROLE = {
 
 
 async def _debate(client: LLMClient, scenario: Scenario, trip: TripProfile, clause_map: ClauseMap, emit: Emit) -> VerifiedScene:
-    fixes: list[str] = []
+    fixes: list[CitationFix] = []
 
     async def on_retry(role, problems):
         fixes.extend(problems)
         await emit("retry", stage="debates", scenario_id=scenario.id, role=role,
-                   message=f"Verifier rejected the {role}'s citation; asking again", problems=problems)
+                   message=f"Verifier rejected the {role}'s citation; asking again",
+                   problems=[p.message for p in problems])
 
     failures: list[str] = []
 
