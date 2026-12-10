@@ -11,8 +11,16 @@ Money = Annotated[float, Field(ge=0)]
 
 ClauseType = Literal["benefit", "exclusion", "condition", "limit", "definition"]
 LawyerOutcome = Literal["covered", "partial", "not_covered"]
-CoverageVerdict = Literal["covered", "partial", "not_covered", "unclear"]
-SceneStatus = Literal["agreed", "disputed", "unverified", "incomplete"]
+SceneOutcome = Literal[
+    "covered",
+    "partial",
+    "not_covered",
+    "depends",
+    "disputed",
+    "vague",
+    "unverified",
+    "incomplete",
+]
 CitationCheck = Literal["valid", "invalid"]
 
 
@@ -84,6 +92,15 @@ class Verdict(BaseModel):
     citations: list[Citation] = Field(min_length=1)
     reasoning: str = Field(min_length=1, max_length=400)
     conditions_to_claim: list[str] = Field(default_factory=list)
+    depends_on: str | None = Field(
+        default=None,
+        max_length=80,
+        description='Trip detail the answer hinges on, e.g. "were you on a marked trail?"',
+    )
+    wording_unclear: bool = Field(
+        default=False,
+        description="True if the clause wording itself is vague, even though a side was picked",
+    )
 
 
 # Verifier (code, no LLM)
@@ -91,10 +108,10 @@ class Verdict(BaseModel):
 
 class VerifiedScene(BaseModel):
     scenario: Scenario
-    status: SceneStatus
-    final_outcome: CoverageVerdict
+    outcome: SceneOutcome
     payout_sgd: Money | None = None
     you_pay_sgd: Money | None = None
+    excess_sgd: Money | None = None
     advocate: Verdict | None = None
     insurer: Verdict | None = None
     verifier_notes: list[str] = Field(default_factory=list)
@@ -126,6 +143,7 @@ class MoneyMeter(BaseModel):
     estimated_cost_sgd: Money
     insurer_pays_sgd: Money | None
     you_pay_sgd: Money | None
+    excess_sgd: Money | None = None
 
 
 class Dispute(DirectorDispute):
@@ -135,8 +153,7 @@ class Dispute(DirectorDispute):
 
 class Scene(BaseModel):
     scenario_id: str
-    status: SceneStatus
-    verdict: CoverageVerdict
+    outcome: SceneOutcome
     background_id: str
     pose: str
     props: list[str]

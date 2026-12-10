@@ -5,6 +5,7 @@ Travel insurance policy PDF + one-sentence trip description → multi-agent anal
 Each scene shows a verdict, the money (estimated cost, insurer pays, you pay), the cited clause and the steps to keep a claim valid.
 Clauses the agents disagree on are shown as an animated "Disputed" scene, with a question to ask the insurer.
 Principle for the whole product: fewer words, more showing.
+Trust principle: never hide where an answer came from or how sure it is. Show the estimate, limit and excess behind every amount, link every outcome to its clause and page, show disagreement and uncertainty instead of guessing, show failures instead of a possibly wrong answer, and keep the run labels visible.
 
 ## Architecture
 - `backend/`: Python 3.13, FastAPI. `frontend/`: React + TypeScript (Vite), Tailwind CSS, Framer Motion.
@@ -33,15 +34,35 @@ Principle for the whole product: fewer words, more showing.
 - Code comments explain the code only. No comments about the plan, the AI or the conversation. No long dashes.
 
 ## Terms (do not mix them up)
-- Coverage verdict: `covered | partial | not_covered | unclear`. `partial` means the policy pays part of the cost.
-- Scene status: `agreed | disputed | unverified | incomplete`. `incomplete` means the scene failed (timeout, rate limit); never show it as a coverage verdict.
+- Lawyer outcome: `covered | partial | not_covered`. Lawyers always pick a side, and may add `depends_on` (a trip detail decides it) and `wording_unclear` (the clause itself is vague).
+- Citation check: `valid | invalid`. Applies to one lawyer's answer before the retry; `invalid` is never a scene outcome.
+- Scene outcome (what the user sees), decided only by the Verifier:
+  - `covered`: the policy pays the full estimated cost.
+  - `partial`: the policy pays some; the user pays the rest (limit, excess or time blocks).
+  - `not_covered`: the policy pays nothing.
+  - `depends`: the lawyers agree, but the answer hinges on a trip detail the user controls.
+  - `disputed`: the lawyers disagree.
+  - `vague`: both lawyers say the wording itself is unclear.
+  - `unverified`: an agent cited a fake or wrong clause twice, or the payout contradicts the lawyers; the result is hidden.
+  - `incomplete`: timeout or rate limit; the other scenes still play.
 
 ## Verifier rules (pure Python, fully tested)
 1. Every cited clause id must exist in the clause map, else the verdict is `invalid`.
 2. Every quote must match its clause text with `rapidfuzz.fuzz.partial_ratio >= 90`, else `invalid`.
-3. An `invalid` verdict is re-asked once with the verifier notes; if still invalid, the scene is `unverified`.
-4. Both verdicts valid with the same outcome → `agreed`; different outcomes → `disputed` (verdict `unclear`).
-5. Payout = min(estimated cost, clause limit) minus excess, computed from clause data. If the LLM's payout differs by more than 5%, add a verifier note.
+3. An `invalid` answer is re-asked once with the verifier notes; if still invalid, the scene is `unverified`.
+4. Payout = min(estimated cost, clause limit) minus excess, computed from clause data. If the LLM's payout differs by more than 5%, add a verifier note.
+5. Scene outcome, first matching rule wins:
+   1. Timeout or rate limit → `incomplete`.
+   2. A citation still invalid after the retry → `unverified`.
+   3. Both lawyers set `wording_unclear` → `vague`.
+   4. Lawyer outcomes differ → `disputed`.
+   5. They agree and either gives `depends_on` → `depends`.
+   6. They agree on `not_covered` → `not_covered`.
+   7. They agree on `covered` or `partial`, and the code payout decides the label:
+      - payout ≥ estimated cost → `covered`
+      - 0 < payout < estimated cost → `partial`
+      - payout is 0 → contradiction: add a verifier note and use `unverified`
+      - payout can't be computed (no amount in the clause) → keep the lawyers' label and add the note "Amount not stated in policy"
 
 ## Scenes (2D animated trailer)
 - Style: animated 2D flat vector illustration. Simple characters, simple location backgrounds, callout labels pointing at the key detail. Use only the colours in the design spec.
@@ -52,7 +73,8 @@ Principle for the whole product: fewer words, more showing.
 - Unknown background, pose or prop ids fall back to a generic one; the player must never crash.
 - Text limits are enforced in the schema: caption ≤ 60 chars, speech bubble ≤ 50 chars, do-now step ≤ 60 chars.
 - Trip scene beats: background → character enters → event → verdict callout → money bar → clause chip → do-now callout.
-- Disputed scene beats: clause page with the ambiguous phrase highlighted → Advocate bubble (scale tips left) → Insurer bubble (scale tips right) → checker verifies both quotes, scale settles level, "Unclear" → traveller sends the insurer question.
+- Disputed scene beats: clause page with the ambiguous phrase highlighted → Advocate bubble (scale tips left) → Insurer bubble (scale tips right) → checker verifies both quotes, scale settles level, "Disputed" → traveller sends the insurer question. If either lawyer gave `depends_on`, show it in the dispute card ("It may depend on: …").
+- Vague policy scene beats: clause page with the vague phrase highlighted → both lawyers shrug → "Vague policy" → traveller sends the insurer question.
 - Invalid citation is animated too: the checker's magnifier scans the policy, red ✗ "Not in your policy", the agent retries, green ✓.
 - Every scene has a "Read more" drawer with the full clause text (and page number) and, for disputes, the full arguments.
 - Player controls: next/back, scene dots, autoplay (pauses on disputed scenes), arrow keys.
@@ -91,11 +113,14 @@ Principle for the whole product: fewer words, more showing.
 - Font: Inter. Sizes 14 / 16 / 20 / 28 / 40 only; body 16, minimum 14.
 - Spacing: 4, 8, 12, 16, 24, 32, 48 px only.
 - Colours: background #FAFAF7, text #1F2328, muted #6B7280, primary #2563EB.
-- Verdict colours: covered #16A34A, partial #7C3AED, unclear/disputed #D97706, not covered #DC2626. Always pair the colour with an icon and a word.
-- Scene status `incomplete` uses muted grey (#6B7280) with a "Couldn't finish" label.
+- Outcome colours, always paired with an icon and a label:
+  - covered #16A34A ✓ "Covered" · partial #7C3AED ◐ "Partly covered" · not covered #DC2626 ✗ "Not covered"
+  - depends #2563EB ? "Depends on you" · disputed #D97706 ⚖ "Disputed" · vague #D97706 ≈ "Vague policy"
+  - unverified #6B7280 ! "Couldn't verify" · incomplete #6B7280 … "Couldn't finish"
+- Money bar: the estimated cost always shows "est.". When an excess applies, say so plainly ("You pay $100 excess").
 - Cards: radius 16, one soft shadow, white background.
 - Motion: scenes enter with a 300ms fade + slide; the money bar animates over 600ms; respect `prefers-reduced-motion`.
-- Every estimated number shows "est."; every verdict shows its clause chip.
+- Every estimated number shows "est."; every outcome shows its clause chip.
 - Every page has designed empty, loading and error states.
 - Accessible: keyboard navigation, visible focus rings, AA contrast.
 - Use no colours, font sizes or spacing outside this spec.

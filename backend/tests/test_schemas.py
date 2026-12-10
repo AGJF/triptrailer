@@ -87,13 +87,34 @@ def test_lawyer_cannot_answer_unclear():
         make_verdict(outcome="unclear")
 
 
-def test_invalid_is_not_a_scene_status():
+def test_lawyer_can_flag_uncertainty_while_picking_a_side():
+    verdict = make_verdict(
+        outcome="covered",
+        depends_on="were you on a marked trail?",
+        wording_unclear=True,
+    )
+    assert verdict.outcome == "covered"
+    assert verdict.wording_unclear is True
+
+
+def test_lawyer_flags_default_to_no_uncertainty():
+    verdict = make_verdict()
+    assert verdict.depends_on is None
+    assert verdict.wording_unclear is False
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    ["covered", "partial", "not_covered", "depends", "disputed", "vague", "unverified", "incomplete"],
+)
+def test_scene_accepts_all_eight_outcomes(outcome):
+    scene = VerifiedScene(scenario=make_scenario(), outcome=outcome)
+    assert scene.outcome == outcome
+
+
+def test_invalid_is_not_a_scene_outcome():
     with pytest.raises(ValidationError):
-        VerifiedScene(
-            scenario=make_scenario(),
-            status="invalid",
-            final_outcome="covered",
-        )
+        VerifiedScene(scenario=make_scenario(), outcome="invalid")
 
 
 def test_director_caption_limited_to_60_chars():
