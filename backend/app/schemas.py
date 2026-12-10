@@ -1,0 +1,154 @@
+"""Typed contracts passed between the agents and to the frontend."""
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field
+
+Caption = Annotated[str, Field(min_length=1, max_length=60)]
+Bubble = Annotated[str, Field(min_length=1, max_length=50)]
+DoNowStep = Annotated[str, Field(min_length=1, max_length=60)]
+Money = Annotated[float, Field(ge=0)]
+
+ClauseType = Literal["benefit", "exclusion", "condition", "limit", "definition"]
+LawyerOutcome = Literal["covered", "partial", "not_covered"]
+CoverageVerdict = Literal["covered", "partial", "not_covered", "unclear"]
+SceneStatus = Literal["agreed", "disputed", "unverified", "incomplete"]
+CitationCheck = Literal["valid", "invalid"]
+
+
+# Reader
+
+
+class Clause(BaseModel):
+    id: str = Field(min_length=1, description='Clause number as printed, e.g. "4.2(b)"')
+    section: str = Field(description='Section heading, e.g. "Travel Delay"')
+    page: int = Field(ge=1)
+    type: ClauseType
+    amount_sgd: Money | None = Field(default=None, description="Benefit limit in SGD, if any")
+    amount_unit: str | None = Field(default=None, description='e.g. "per 6 hours", "per trip"')
+    excess_sgd: Money | None = Field(default=None, description="Amount the policyholder pays first")
+    text: str = Field(min_length=1, description="Clause text copied from the policy")
+
+
+class ClauseMap(BaseModel):
+    is_travel_policy: bool
+    policy_name: str | None = None
+    clauses: list[Clause]
+
+
+# Trip parser
+
+
+class Traveller(BaseModel):
+    age: int = Field(ge=0, le=120)
+    conditions: list[str] = Field(default_factory=list, description="Pre-existing medical conditions")
+
+
+class TripProfile(BaseModel):
+    destination: str = Field(min_length=1)
+    duration_days: int = Field(ge=1, le=365)
+    travellers: list[Traveller] = Field(min_length=1)
+    activities: list[str] = Field(default_factory=list)
+    notes: str = ""
+
+
+# Scriptwriter
+
+
+class Scenario(BaseModel):
+    id: str = Field(min_length=1)
+    day: int | None = Field(default=None, ge=1)
+    title: str = Field(min_length=1, max_length=60)
+    event: str = Field(min_length=1, description="One-sentence story beat")
+    why_likely: str
+    estimated_cost_sgd: Money
+    clause_ids: list[str] = Field(min_length=1)
+
+
+class ScenarioList(BaseModel):
+    scenarios: list[Scenario] = Field(min_length=4, max_length=6)
+
+
+# Lawyers
+
+
+class Citation(BaseModel):
+    clause_id: str = Field(min_length=1)
+    quote: str = Field(min_length=1, description="Copied word for word from the clause text")
+
+
+class Verdict(BaseModel):
+    role: Literal["advocate", "insurer"]
+    outcome: LawyerOutcome
+    claimed_payout_sgd: Money | None = None
+    citations: list[Citation] = Field(min_length=1)
+    reasoning: str = Field(min_length=1, max_length=400)
+    conditions_to_claim: list[str] = Field(default_factory=list)
+
+
+# Verifier (code, no LLM)
+
+
+class VerifiedScene(BaseModel):
+    scenario: Scenario
+    status: SceneStatus
+    final_outcome: CoverageVerdict
+    payout_sgd: Money | None = None
+    you_pay_sgd: Money | None = None
+    advocate: Verdict | None = None
+    insurer: Verdict | None = None
+    verifier_notes: list[str] = Field(default_factory=list)
+
+
+# Director (LLM writes only words and kit ids)
+
+
+class DirectorDispute(BaseModel):
+    advocate_bubble: Bubble
+    insurer_bubble: Bubble
+    insurer_question: str = Field(min_length=1, max_length=200)
+
+
+class DirectorOutput(BaseModel):
+    background_id: str = Field(description="Scene kit background id; unknown ids fall back")
+    pose: str = Field(description="Traveller pose id; unknown ids fall back")
+    props: list[str] = Field(default_factory=list, max_length=3)
+    setting: Caption = Field(description='e.g. "Day 3 · Niseko"')
+    caption: Caption
+    do_now: list[DoNowStep] = Field(default_factory=list, max_length=4)
+    dispute: DirectorDispute | None = None
+
+
+# Frontend scene (assembled in code from VerifiedScene + DirectorOutput)
+
+
+class MoneyMeter(BaseModel):
+    estimated_cost_sgd: Money
+    insurer_pays_sgd: Money | None
+    you_pay_sgd: Money | None
+
+
+class Dispute(DirectorDispute):
+    advocate: Verdict
+    insurer: Verdict
+
+
+class Scene(BaseModel):
+    scenario_id: str
+    status: SceneStatus
+    verdict: CoverageVerdict
+    background_id: str
+    pose: str
+    props: list[str]
+    setting: Caption
+    caption: Caption
+    money: MoneyMeter
+    clauses: list[Citation]
+    do_now: list[DoNowStep]
+    dispute: Dispute | None = None
+
+
+class RunLabels(BaseModel):
+    mode: Literal["live", "replay"]
+    source: Literal["real", "seeded"]
+    injected: bool = False
