@@ -86,8 +86,10 @@ FWD_BUSINESS_CHECKS = [
     ("Daily hospital cash overseas: 200 per 24h, max 8,000",
      lambda cm: any(c.amount_sgd == 200 and c.per_hours == 24 and c.max_sgd == 8000
                     for c in find(cm, "confined to an overseas hospital"))),
+    # The "if you:" bullets become separate condition clauses, so match the benefit clause by section.
     ("Car rental excess: max 500",
-     lambda cm: has_max(find(cm, "car rental excess or deductible because of accidental loss"), 500)),
+     lambda cm: any(c.max_sgd == 500 and c.type == "benefit" and "car rental excess" in norm(c.section + " " + c.id.replace("-", " "))
+                    for c in cm.clauses)),
     ("Def Scheduled public transport: 'excludes any taxis, private hire vehicles'",
      lambda cm: bool(find(cm, "This excludes any taxis, private hire vehicles", ("definition",)))),
     ("Def Extreme sport: includes 'off-piste skiing'",
@@ -140,15 +142,28 @@ async def run_setup(name: str, base: Settings, pdf_bytes: bytes, plan: str, out:
     }
 
 
+def rescore(saved: Path, checklist: str) -> None:
+    """Score a saved clause map again without any LLM call (for checklist fixes)."""
+    clause_map = ClauseMap.model_validate_json(saved.read_text(encoding="utf-8"))
+    results = [(label, check(clause_map)) for label, check in CHECKLISTS[checklist]]
+    print(f"Rescored {saved.name}: {sum(ok for _, ok in results)}/10")
+    for label, ok in results:
+        print(f"   {'PASS' if ok else 'fail'}  {label}")
+
+
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("pdf", type=Path)
     parser.add_argument("--plan", required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--rescore", type=Path, help="score a saved clause map JSON instead of running the Reader")
     parser.add_argument("--setups", default="D+")
     parser.add_argument("--checklist", choices=sorted(CHECKLISTS), required=True)
     args = parser.parse_args()
 
+    if args.rescore:
+        rescore(args.rescore, args.checklist)
+        return 0
     repo = Path(__file__).resolve().parents[1]
     if args.out.resolve().is_relative_to(repo):
         print("--out must be outside the repo: clause maps contain policy text")
