@@ -128,3 +128,50 @@ def test_sample_policy_pdf_is_served_for_clause_links(tmp_path):
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
+
+
+def test_a_finished_run_can_be_reopened_by_id(tmp_path):
+    with make_api(tmp_path) as client:
+        uploaded = upload_demosure(client).json()
+        started = client.post("/api/runs", json={"upload_id": uploaded["upload_id"], "trip": TRIP}).json()
+        read_sse(client, f"/api/runs/{started['run_id']}/events")
+        response = client.get(f"/api/runs/{started['run_id']}/result")
+    assert response.status_code == 200
+    assert response.json()["scenes"]
+
+
+def test_a_run_recorded_before_newer_fields_still_reopens(tmp_path):
+    with make_api(tmp_path) as client:
+        uploaded = upload_demosure(client).json()
+        started = client.post("/api/runs", json={"upload_id": uploaded["upload_id"], "trip": TRIP}).json()
+        read_sse(client, f"/api/runs/{started['run_id']}/events")
+        file = tmp_path / "runs" / started["run_id"] / "result.json"
+        old = json.loads(file.read_text(encoding="utf-8"))
+        for scene in old["scenes"]:
+            del scene["citation_fixes"], scene["unverified_reason"]
+        file.write_text(json.dumps(old), encoding="utf-8")
+        response = client.get(f"/api/runs/{started['run_id']}/result")
+    assert response.status_code == 200
+    assert all(scene["citation_fixes"] == [] for scene in response.json()["scenes"])
+
+
+def test_reopening_rejects_unknown_ids_and_paths(tmp_path):
+    with make_api(tmp_path) as client:
+        assert client.get("/api/runs/0123456789ab/result").status_code == 404
+        response = client.get("/api/runs/..%2F..%2Fsecret/result")
+    assert response.status_code != 200 or "text/html" in response.headers["content-type"]
+
+
+def test_frontend_fallback_never_serves_files_outside_the_build(tmp_path, monkeypatch):
+    import app.main as main
+
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>app</html>", encoding="utf-8")
+    (tmp_path / ".env").write_text("GEMINI_API_KEY=secret", encoding="utf-8")
+    monkeypatch.setattr(main, "FRONTEND_DIST", dist)
+    with make_api(tmp_path) as client:
+        for url in ["/..%2F.env", "/%2E%2E/.env", "/assets/..%2F..%2F.env"]:
+            response = client.get(url)
+            assert "secret" not in response.text, url
+        assert "app" in client.get("/anything").text

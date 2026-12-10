@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import re
 import uuid
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Callable
@@ -18,12 +19,13 @@ from app.llm import LLMClient, LLMError, make_provider
 from app.pdf import PdfError, extract_pages
 from app.pipeline import run_pipeline
 from app.runs import SAMPLE_DIR, RunStore, load_recording, replay, stream
-from app.schemas import RunLabels
+from app.schemas import RunLabels, RunResult
 from app.settings import REPO_ROOT, Settings
 
 DEMOSURE_PDF = REPO_ROOT / "data" / "demo_policy" / "demosure.pdf"
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
 MAX_UPLOADS_KEPT = 20
+RUN_ID = re.compile(r"[0-9a-f]{12}")
 NO_KEY_MESSAGE = "Live mode needs an API key. Watch the recorded sample instead."
 
 
@@ -132,6 +134,17 @@ def create_app(
             raise HTTPException(404, {"error": "RunNotFound", "message": "This run is no longer available."})
         return sse(stream(run, resume_from(request)))
 
+    @app.get("/api/runs/{run_id}/result")
+    def run_result(run_id: str) -> RunResult:
+        """A finished run's recorded result, so it can be watched again without re-running it.
+
+        Loading it through the schema fills in fields added after the run was recorded.
+        """
+        file = store.runs_dir / run_id / "result.json" if store.runs_dir and RUN_ID.fullmatch(run_id) else None
+        if file is None or not file.is_file():
+            raise HTTPException(404, {"error": "RunNotFound", "message": "This run is no longer available."})
+        return RunResult.model_validate_json(file.read_text(encoding="utf-8"))
+
     @app.get("/api/sample/events")
     async def sample_events(request: Request, speed: float = 1.0) -> StreamingResponse:
         if not (sample_dir / "events.jsonl").exists():
@@ -150,8 +163,11 @@ def create_app(
 
         @app.get("/{path:path}")
         def spa(path: str) -> FileResponse:
-            file = FRONTEND_DIST / path
-            return FileResponse(file if path and file.is_file() else FRONTEND_DIST / "index.html")
+            # Resolve first, so "../" in the URL can never reach files outside the build folder.
+            root = FRONTEND_DIST.resolve()
+            file = (root / path).resolve()
+            inside = file.is_relative_to(root)
+            return FileResponse(file if path and inside and file.is_file() else root / "index.html")
 
     return app
 
