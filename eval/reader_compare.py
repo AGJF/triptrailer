@@ -1,7 +1,7 @@
 """Compare Reader setups on one policy and score them on a hand-made checklist.
 
 Usage (from backend/, venv active):
-    python ../eval/reader_compare.py ../data/policies/singlife.pdf --plan Plus --out <folder outside the repo>
+    python ../eval/reader_compare.py ../data/policies/singlife.pdf --plan Plus --checklist singlife-plus --out <folder outside the repo>
 
 Setups:
     D+  fast model copies texts in parallel chunks, smart model reads the numbers
@@ -47,8 +47,10 @@ SINGLIFE_PLUS_CHECKS = [
     ("S16 travel delay: 100 per 6h, max 1,000",
      lambda cm: any(c.amount_sgd == 100 and c.per_hours == 6 and c.max_sgd == 1000
                     for c in find(cm, "every full consecutive 6-hour period"))),
-    ("S19 baggage: 600 per article, max 5,000",
-     lambda cm: any(c.amount_sgd == 600 and c.max_sgd == 5000
+    # The policy contradicts itself: the summary table says S$600 per article for Plus, but the
+    # clause text on PDF page 32 says S$700 (the Prestige figure). A correct Reader refuses to guess.
+    ("S19 baggage: per article null (policy contradicts itself: table S$600 vs clause S$700), max 5,000",
+     lambda cm: any(c.amount_sgd is None and c.max_sgd == 5000
                     for c in find(cm, "personal belongings or baggage during Your Trip"))),
     ("S20 valuables: max 750",
      lambda cm: has_max(find(cm, "Valuables and Personal Money during Your Trip"), 750)),
@@ -69,8 +71,37 @@ SINGLIFE_PLUS_CHECKS = [
      lambda cm: not cm.dropped_clause_ids),
 ]
 
+# FWD, Business plan. Expected values were filled in by hand and verified against the PDF.
+FWD_BUSINESS_CHECKS = [
+    ("Travel delay: 50 per 3h, max 800",
+     lambda cm: any(c.amount_sgd == 50 and c.per_hours == 3 and c.max_sgd == 800
+                    for c in find(cm, "each interval of 3 or 6 continuous hours"))),
+    ("Baggage theft/damage: 500 per item, max 5,000",
+     lambda cm: any(c.amount_sgd == 500 and c.max_sgd == 5000
+                    for c in find(cm, "baggage or personal belongings are stolen or accidentally"))),
+    ("Medical expenses overseas: max 500,000",
+     lambda cm: has_max(find(cm, "need to get medically necessary treatment there"), 500_000)),
+    ("Daily hospital cash overseas: 200 per 24h, max 8,000",
+     lambda cm: any(c.amount_sgd == 200 and c.per_hours == 24 and c.max_sgd == 8000
+                    for c in find(cm, "confined to an overseas hospital"))),
+    ("Car rental excess: max 500",
+     lambda cm: has_max(find(cm, "car rental excess or deductible because of accidental loss"), 500)),
+    ("Def Scheduled public transport: 'excludes any taxis, private hire vehicles'",
+     lambda cm: bool(find(cm, "This excludes any taxis, private hire vehicles", ("definition",)))),
+    ("Def Extreme sport: includes 'off-piste skiing'",
+     lambda cm: bool(find(cm, "off-piste skiing", ("definition",)))),
+    ("Alcohol exclusion: exact text",
+     lambda cm: bool(find(cm, "under the influence of alcohol, drugs, or other substance"))),
+    ("Def Pre-existing medical condition: '12 months before the start of your trip'",
+     lambda cm: bool(find(cm, "during the 12 months before the start of your trip", ("definition",)))),
+    ("No clauses dropped by the grounding check",
+     lambda cm: not cm.dropped_clause_ids),
+]
 
-async def run_setup(name: str, base: Settings, pdf_bytes: bytes, plan: str, out: Path) -> dict:
+CHECKLISTS = {"singlife-plus": SINGLIFE_PLUS_CHECKS, "fwd-business": FWD_BUSINESS_CHECKS}
+
+
+async def run_setup(name: str, base: Settings, pdf_bytes: bytes, plan: str, out: Path, checks: list) -> dict:
     settings = dataclasses.replace(base, **SETUPS[name])
     client = LLMClient(settings, make_provider(settings))
     started = time.perf_counter()
@@ -86,7 +117,7 @@ async def run_setup(name: str, base: Settings, pdf_bytes: bytes, plan: str, out:
         error = f"{type(exc).__name__}: {exc}"
     seconds = round(time.perf_counter() - started)
 
-    results = [(label, bool(clause_map) and check(clause_map)) for label, check in SINGLIFE_PLUS_CHECKS]
+    results = [(label, bool(clause_map) and check(clause_map)) for label, check in checks]
     calls = {"smart": 0, "fast": 0}
     for e in client.trace.entries:
         tier = "smart" if e.model == settings.smart.model else "fast"
@@ -113,6 +144,7 @@ async def main() -> int:
     parser.add_argument("--plan", required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--setups", default="D+")
+    parser.add_argument("--checklist", choices=sorted(CHECKLISTS), required=True)
     args = parser.parse_args()
 
     repo = Path(__file__).resolve().parents[1]
@@ -125,7 +157,7 @@ async def main() -> int:
     pdf_bytes = args.pdf.read_bytes()
     rows = []
     for name in args.setups.split(","):
-        row = await run_setup(name, base, pdf_bytes, args.plan, args.out)
+        row = await run_setup(name, base, pdf_bytes, args.plan, args.out, CHECKLISTS[args.checklist])
         rows.append(row)
         print(f"\nSetup {name}: {row['score']}/10 | {row['seconds']}s | smart {row['smart_calls']} | "
               f"fast {row['fast_calls']} | {row['clauses']} clauses {row['error']}", flush=True)

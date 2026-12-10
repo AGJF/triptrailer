@@ -68,13 +68,15 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 4. Payout, computed from clause data, minus any excess:
    - Field meaning: `amount_sgd` is a per-unit amount (per article, per time block); `max_sgd` is the overall cap, and holds the cap when a benefit has a single cap.
    - Simple limit: min(estimated cost, `amount_sgd` if set (one unit), `max_sgd` if set).
-   - Time-based (clause has `per_hours` and the scenario has `delay_hours`): full blocks = floor(`delay_hours` / `per_hours`); payout = min(blocks × `amount_sgd`, `max_sgd` if set, estimated cost).
+   - Time-based (clause has `per_hours` and the scenario has `duration_hours`: a delay, hospital stay or quarantine): full blocks = floor(`duration_hours` / `per_hours`); payout = min(blocks × `amount_sgd`, `max_sgd` if set, estimated cost).
    - Time-based but either number is missing: no payout is computed; show the clause rate with the note "Depends on delay length".
    - If the LLM's payout differs from the computed one by more than 5%, add a verifier note.
 5. Scene outcome, first matching rule wins:
    1. Timeout or rate limit → `incomplete`.
    2. A citation still invalid after the retry → `unverified`.
-   3. Both lawyers set `wording_unclear` → `vague`.
+   3. `vague`, in either of two cases:
+      - both lawyers set `wording_unclear` → label "≈ Vague policy";
+      - a clause the lawyers cite has a `conflict_note` (the policy states two different numbers) → label "≈ Policy gives two different limits", show both numbers, and the insurer question names both, e.g. "Your summary table says S$600 per article on the Plus plan, but Section 19 says S$700. Which limit applies to my claim?" No payout maths runs.
    4. Lawyer outcomes differ → `disputed`.
    5. They agree and either gives `depends_on` → `depends`.
    6. The benefit clause the lawyers rely on has `not_covered_on_plan: true` → `not_covered`, citing that clause, with the note "Not covered on your <plan> plan". No payout maths runs.
@@ -87,6 +89,10 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
         - shortfall > excess → `partial`
       - Test cases: $1,500 cost, $1,400 payout, $100 excess → `covered`; $1,200 phone, $500 item limit → `partial`; $2,500 bill, $2,000 limit, $100 excess, $1,900 payout → `partial`; 9h delay, $150 cost, $100 payout → `partial`
       - payout can't be computed (no amount in the clause) → keep the lawyers' label and add the note "Amount not stated in policy"
+
+Required Verifier test cases (write these first, from the policy, not from the implementation):
+- Singlife S19 baggage, Plus plan: `conflict_note` (table S$600 vs clause S$700) → `vague` with the "two different limits" label and both numbers in the insurer question.
+- DemoSure traps from `eval/ground_truth.yaml`: ankle $1,500 → covered, pays $1,400 ("You pay $100 excess"); 9-hour delay → partial $100; $1,200 phone → partial $500; $2,500 bill with $2,000 limit and $100 excess → partial $1,900.
 
 ## Scenes (2D animated trailer)
 - Style: animated 2D flat vector illustration. Simple characters, simple location backgrounds, callout labels pointing at the key detail. Use only the colours in the design spec.
@@ -145,7 +151,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 - Colours: background #FAFAF7, text #1F2328, muted #6B7280, primary #2563EB.
 - Outcome colours, always paired with an icon and a label:
   - covered #16A34A ✓ "Covered" · partial #7C3AED ◐ "Partly covered" · not covered #DC2626 ✗ "Not covered"
-  - depends #2563EB ? "Depends on you" · disputed #D97706 ⚖ "Disputed" · vague #D97706 ≈ "Vague policy"
+  - depends #2563EB ? "Depends on you" · disputed #D97706 ⚖ "Disputed" · vague #D97706 ≈ "Vague policy" (or "Policy gives two different limits" for a conflict)
   - unverified #6B7280 ! "Couldn't verify" · incomplete #6B7280 … "Couldn't finish"
 - Money bar: the estimated cost always shows "est.". When an excess applies, say so plainly ("You pay $100 excess"). When the plan was assumed, add "Assumed Lite plan. Check your policy schedule." with the assumed plan's name.
 - Cards: radius 16, one soft shadow, white background.
