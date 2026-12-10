@@ -41,6 +41,8 @@ Generic summaries don't help, because they only turn long text into shorter text
 
 Every amount shows the estimate, limit and excess behind it, and every outcome links to the exact clause and page.
 
+**Assumptions:** when the two lawyers agree the policy pays but one says "covered" and the other "partial", this is treated as a question about money, and the code's payout picks the label (D19). A rare case where part of a claim is excluded (for example one item in a bag) would therefore also count as agreement, and the payout would not show that exclusion.
+
 **Prompt-versioned cache:** the Reader reads each policy once. Its clause map is cached under a key made from the PDF's hash, the chosen plan, the model and a hash of the Reader prompt, so editing the prompt automatically invalidates old results.
 
 ## Collaboration failure

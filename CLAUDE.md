@@ -80,7 +80,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
    3. `vague`, in either of two cases:
       - both lawyers set `wording_unclear` → label "≈ Vague policy";
       - a clause the lawyers cite has a `conflict_note` (the policy states two different numbers) → label "≈ Policy gives two different limits", show both numbers, and the insurer question names both, e.g. "Your summary table says S$600 per article on the Plus plan, but Section 19 says S$700. Which limit applies to my claim?" No payout maths runs.
-   4. Lawyer outcomes differ → `disputed`.
+   4. Lawyers disagree on whether the policy pays (covered or partial vs not_covered) → `disputed` (D19). Covered vs partial is agreement: the code's payout picks the label; if no payout can be computed, the label is `partial`.
    5. They agree and either gives `depends_on` → `depends`.
    6. A clause the lawyers cite has a `limits_note` (per-item limits differ by item type) → keep the lawyers' agreed label but compute no payout: the scene shows the overall cap plus the note, and the money bar says "Limit depends on item type, see clause". A confidently wrong number is worse than no number.
    7. The benefit clause the lawyers rely on has `not_covered_on_plan: true` → `not_covered`, citing that clause, with the note "Not covered on your <plan> plan". No payout maths runs.
@@ -110,7 +110,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
 - Icons, poses and animation carry the meaning; text stays short.
 - Scenes are built from a fixed scene kit in `frontend/src/scenes/kit/` (SVG React components): backgrounds, characters with poses, props and callouts.
 - The "checker" character is only the visual form of the Verifier. It is not an agent and makes no LLM calls.
-- The Director only picks kit items by id and fills short text. Never generate images or SVG with the LLM at runtime.
+- The Director only picks kit items by id and writes the caption, claim steps and debate text. The setting line ("Day 3 · Niseko") is built in code from the scenario day and trip destination. Never generate images or SVG with the LLM at runtime.
 - Unknown background, pose or prop ids fall back to a generic one; the player must never crash.
 - Text limits are enforced in the schema: caption ≤ 60 chars, speech bubble ≤ 50 chars, do-now step ≤ 60 chars.
 - Trip scene beats: background → character enters → event → verdict callout → money bar → clause chip → do-now callout.
@@ -152,6 +152,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
 ## Evaluation
 - `eval/ground_truth.yaml` is labelled by the human. Never create, edit or "fix" it.
 - If an eval result is bad, report it. Do not change labels, expected values or the scoring to make it pass.
+- Lawyer honesty (D20): compare fast vs smart lawyers on the honesty cases (DemoSure skiing on a marked trail, where an add-on is invented; Mum's daily diabetes medication, where the emergency exception is misused) and report how often each model invents an argument the policy doesn't support.
 - Real policies use "reasonable" often, so vague-wording flags may be common. Report the rate; do not tune prompts just to make it disappear.
 - DemoSure is frozen once `runs/sample/` is recorded; any later edit means re-recording the sample. `test_pdf.py` locks the clause 4.1 page split.
 
