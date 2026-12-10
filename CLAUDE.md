@@ -26,7 +26,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
   - Numbers pass (`reader_numbers.md`, smart, one call): the summary-table pages plus any page naming two or more plans (tables inside clauses) fill in amounts, caps, excesses (spread to the whole section) and `not_covered_on_plan`.
   - Cache in `cache/`: the text pass is keyed by PDF hash + model + prompt hash + chunking version (shared by all plans); the numbers pass adds plan + model + its prompt hash.
 - The Director writes all scenes in one call, not one call per scene.
-- Free-tier limits: a per-model rate limiter (`RPM_SMART`, `RPM_FAST`) queues calls above the per-minute limit; `MAX_CONCURRENT_CALLS` caps parallel calls; retry 429, 5xx and timeouts with exponential backoff and jitter (max 3); fail fast on 401/403.
+- Free-tier limits: a per-model rate limiter (`RPM_SMART`, `RPM_FAST`) queues calls above the per-minute limit; `MAX_CONCURRENT_CALLS` caps parallel calls; retry 429, 5xx and timeouts with exponential backoff and jitter (max 3); fail fast on 401/403. If the smart model is still overloaded after its retries, the call switches once to fast and the role is recorded in `fallbacks` (D22); backup-read numbers are labelled and not cached. If fast is also down, show the overload message and offer the sample.
 - Daily quotas reset at 4 pm Singapore time. On demo day, run nothing before the live run; REPLAY is the backup.
 - Trace every call: role, model, input/output tokens, latency, attempt, outcome. Tokens and seconds are the main numbers; cost is shown next to them as "est. cost at paid-tier prices" from the `PRICE_*` settings.
 - Tests use `FakeLLM` (scripted responses) instead of the real provider. `FORCE_FAULT` reuses the same mechanism. Real Gemini is only used for live runs and `npm run eval`.
@@ -156,21 +156,23 @@ Required Verifier test cases (write these first, from the policy, not from the i
 - Real policies use "reasonable" often, so vague-wording flags may be common. Report the rate; do not tune prompts just to make it disappear.
 - DemoSure is frozen once `runs/sample/` is recorded; any later edit means re-recording the sample. `test_pdf.py` locks the clause 4.1 page split.
 
-## Design spec
-- Feel: calm, trustworthy, friendly; a travel app, not a legal tool.
-- Font: Inter. Sizes 14 / 16 / 20 / 28 / 40 only; body 16, minimum 14.
+## Design spec (D21: cinematic trailer)
+- Feel: a movie trailer you're about to watch. Dark theatre, film grain, letterbox bars, a big play button, voice-over taglines. The trust comes from the content: exact quotes, PDF-page links and transparent money.
+- Film metaphor everywhere: the policy is "the script", the trip is "cast & location", processing is "now filming", the result is "the premiere"; the agents are the crew (script supervisor = Reader, screenwriter = Scriptwriter, two lawyers, fact-checker = Verifier, director).
+- Fonts: Inter for all body text and UI; Bebas Neue only for big trailer titles, scene captions and crew roles. Sizes 14 / 16 / 20 / 28 / 40, plus 52 / 56 / 96 for display titles only; body 16, minimum 14.
 - Spacing: 4, 8, 12, 16, 24, 32, 48 px only.
-- Colours: background #FAFAF7, text #1F2328, muted #6B7280, primary #2563EB.
-- Outcome colours, always paired with an icon and a label:
-  - covered #16A34A ✓ "Covered" · partial #7C3AED ◐ "Partly covered" · not covered #DC2626 ✗ "Not covered"
-  - depends #2563EB ? "Depends on you" · disputed #D97706 ⚖ "Disputed" · vague #D97706 ≈ "Vague policy" (or "Policy gives two different limits" for a conflict)
-  - unverified #6B7280 ! "Couldn't verify" · incomplete #6B7280 … "Couldn't finish"
+- Colours (tokens in `frontend/src/index.css`, use the tokens, never raw hex): theatre #0B0D12, panel #151A23, text #F3F4F6, muted #9CA3AF, line #262C38, gold accent #F5B83D, primary #3B82F6.
+- Outcome colours, lightened for AA contrast on dark, always paired with an icon and a label:
+  - covered #4ADE80 ✓ "Covered" · partial #A78BFA ◐ "Partly covered" · not covered #F87171 ✗ "Not covered"
+  - depends #60A5FA ? "Depends on you" · disputed #FBBF24 ⚖ "Disputed" · vague #FBBF24 ≈ "Vague policy" (or "Policy gives two different limits" for a conflict)
+  - unverified #9CA3AF ! "Couldn't verify" · incomplete #9CA3AF … "Couldn't finish"
+- Buttons: primary is a white "play" button with dark text; secondary is translucent glass.
 - Money bar: the estimated cost always shows "est.". When an excess applies, say so plainly ("You pay $100 excess"). When the plan was assumed, add "Assumed Lite plan. Check your policy schedule." with the assumed plan's name.
-- Cards: radius 16, one soft shadow, white background.
-- Motion: scenes enter with a 300ms fade + slide; the money bar animates over 600ms; respect `prefers-reduced-motion`.
+- Cards: radius 16, panel colour, a thin line border.
+- Motion: scenes enter with a 300ms fade + slide; the money bar animates over 600ms; trailer cuts cross-fade with a slow zoom; respect `prefers-reduced-motion` (grain and loops stop).
 - Every estimated number shows "est."; every outcome shows its clause chip.
 - Every page has designed empty, loading and error states.
-- Accessible: keyboard navigation, visible focus rings, AA contrast.
+- Accessible: keyboard navigation, visible gold focus rings, AA contrast.
 - Use no colours, font sizes or spacing outside this spec.
 
 ## How to work
