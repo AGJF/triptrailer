@@ -4,6 +4,7 @@ import asyncio
 import json
 import random
 import time
+import weakref
 from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
@@ -162,6 +163,23 @@ class RateLimiter:
             self.used_today += 1
 
 
+_SHARED_LIMITERS: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, RateLimiter]]" = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def shared_limiter(model: str, rpm: int, rpd: int) -> RateLimiter:
+    """One limiter per model for the whole server, so two runs at once share the provider's per-minute quota.
+
+    Limiters are kept per event loop because asyncio locks belong to one loop: the server has one
+    loop (so all its runs share), while each test's asyncio.run() starts fresh.
+    """
+    by_model = _SHARED_LIMITERS.setdefault(asyncio.get_running_loop(), {})
+    if model not in by_model:
+        by_model[model] = RateLimiter(rpm, rpd)
+    return by_model[model]
+
+
 # Client
 
 
@@ -178,10 +196,14 @@ class LLMClient:
         self.trace = Trace()
         self._sleep = sleep
         self._semaphore = asyncio.Semaphore(settings.max_concurrent_calls)
-        self._limiters = limiters or {
-            "smart": RateLimiter(settings.smart.rpm, settings.smart.rpd),
-            "fast": RateLimiter(settings.fast.rpm, settings.fast.rpd),
-        }
+        self._limiters = limiters
+
+    def _limiter(self, tier: Tier) -> RateLimiter:
+        """The given limiter, or the one shared by every client calling this model (see shared_limiter)."""
+        if self._limiters is not None:
+            return self._limiters[tier]
+        limits = self.settings.limits(tier)
+        return shared_limiter(limits.model, limits.rpm, limits.rpd)
 
     async def call_json(self, role: str, tier: Tier, system: str, user: str, schema: type[T]) -> T:
         """Return a validated `schema` object, re-asking once if the model's JSON is invalid."""
@@ -228,7 +250,7 @@ class LLMClient:
         timeouts = 0
         for retry in range(MAX_TRANSIENT_RETRIES + 1):
             try:
-                await self._limiters[tier].acquire()
+                await self._limiter(tier).acquire()
             except QuotaExhausted as exc:
                 self.trace.add(TraceEntry(role=role, model=limits.model, attempt=retry + 1, outcome="quota", error=str(exc)))
                 raise

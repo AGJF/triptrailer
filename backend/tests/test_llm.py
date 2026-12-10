@@ -135,9 +135,13 @@ def test_truncated_output_is_not_reasked():
 
 def test_daily_quota_stops_before_calling_the_provider():
     client, fake, _ = make_client([{"caption": "one"}, {"caption": "two"}], rpd=1)
-    call(client)
+
+    async def two_calls():
+        await client.call_json("director", "fast", "system", "user prompt", Answer)
+        await client.call_json("director", "fast", "system", "user prompt", Answer)
+
     with pytest.raises(QuotaExhausted):
-        call(client)
+        asyncio.run(two_calls())
     assert len(fake.calls) == 1
     assert client.trace.entries[-1].outcome == "quota"
 
@@ -215,3 +219,29 @@ def test_each_tier_uses_its_own_timeout():
     asyncio.run(client.call_json("r", "smart", "s", "u", Answer))
     asyncio.run(client.call_json("r", "fast", "s", "u", Answer))
     assert seen == [("smart-model", 420), ("fast-model", 120)]
+
+
+def test_two_clients_in_one_server_share_the_per_minute_limit():
+    import dataclasses
+
+    settings = make_settings()
+    settings = dataclasses.replace(settings, fast=dataclasses.replace(settings.fast, rpm=2))
+    sleeps: list[float] = []
+
+    async def record_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        raise asyncio.CancelledError  # stop as soon as a client has to wait
+
+    async def run():
+        first = LLMClient(settings, FakeLLM([{"caption": "a"}, {"caption": "b"}]))
+        second = LLMClient(settings, FakeLLM([{"caption": "c"}]))
+        await first.call_json("r", "fast", "s", "u", Answer)
+        await first.call_json("r", "fast", "s", "u", Answer)
+        from app.llm import shared_limiter
+        limiter = shared_limiter("fast-model", 2, 500)
+        limiter._sleep = record_sleep
+        with pytest.raises(asyncio.CancelledError):
+            await second.call_json("r", "fast", "s", "u", Answer)
+
+    asyncio.run(run())
+    assert len(sleeps) == 1
