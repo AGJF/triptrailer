@@ -63,9 +63,15 @@ def _short(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
+def scene_setting(vs: VerifiedScene, destination: str) -> str:
+    """The day and place line, built in code rather than by the model."""
+    day = vs.scenario.day
+    place = destination or "Your trip"
+    return _short(f"Day {day} · {place}" if day else place, 60)
+
+
 def fallback_direction(vs: VerifiedScene, destination: str) -> DirectorOutput:
     sc = vs.scenario
-    setting = f"Day {sc.day} · {destination}" if sc.day else destination
     steps = [] if vs.outcome in ("not_covered", "unverified", "incomplete") else [
         _short(step, 60) for v in (vs.advocate, vs.insurer) if v for step in v.conditions_to_claim
     ]
@@ -78,12 +84,12 @@ def fallback_direction(vs: VerifiedScene, destination: str) -> DirectorOutput:
         )
     return DirectorOutput(
         scenario_id=sc.id, background_id="city", pose="standing", props=[],
-        setting=_short(setting or "Your trip", 60), caption=_short(sc.title, 60),
+        caption=_short(sc.title, 60),
         do_now=list(dict.fromkeys(steps))[:4], dispute=dispute,
     )
 
 
-def assemble_scene(vs: VerifiedScene, d: DirectorOutput, clause_map: ClauseMap) -> Scene:
+def assemble_scene(vs: VerifiedScene, d: DirectorOutput, clause_map: ClauseMap, destination: str) -> Scene:
     """Combine the Verifier's facts (outcome, money, clauses) with the Director's words."""
     refs: dict[str, ClauseRef] = {}
     for verdict in (vs.advocate, vs.insurer):
@@ -101,7 +107,8 @@ def assemble_scene(vs: VerifiedScene, d: DirectorOutput, clause_map: ClauseMap) 
         notes.append(f"Assumed {clause_map.plan} plan. Check your policy schedule.")
     return Scene(
         scenario_id=vs.scenario.id, outcome=vs.outcome, label=vs.label,
-        background_id=d.background_id, pose=d.pose, props=d.props, setting=d.setting, caption=d.caption,
+        background_id=d.background_id, pose=d.pose, props=d.props,
+        setting=scene_setting(vs, destination), caption=d.caption,
         money=MoneyMeter(estimated_cost_sgd=vs.scenario.estimated_cost_sgd, insurer_pays_sgd=vs.payout_sgd,
                          you_pay_sgd=vs.you_pay_sgd, excess_sgd=vs.excess_sgd),
         clauses=list(refs.values()),
