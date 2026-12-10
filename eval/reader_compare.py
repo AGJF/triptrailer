@@ -76,8 +76,10 @@ FWD_BUSINESS_CHECKS = [
     ("Travel delay: 50 per 3h, max 800",
      lambda cm: any(c.amount_sgd == 50 and c.per_hours == 3 and c.max_sgd == 800
                     for c in find(cm, "each interval of 3 or 6 continuous hours"))),
-    ("Baggage theft/damage: 500 per item, max 5,000",
-     lambda cm: any(c.amount_sgd == 500 and c.max_sgd == 5000
+    # Per-item limits differ by item type (laptop, phone, jewellery, other items), so one amount
+    # can't hold them. A correct Reader leaves it empty and lists the limits in limits_note.
+    ("Baggage: per item null with limits_note (limits vary by item type), max 5,000",
+     lambda cm: any(c.amount_sgd is None and c.max_sgd == 5000 and c.limits_note
                     for c in find(cm, "baggage or personal belongings are stolen or accidentally"))),
     ("Medical expenses overseas: max 500,000",
      lambda cm: has_max(find(cm, "need to get medically necessary treatment there"), 500_000)),

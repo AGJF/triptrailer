@@ -47,6 +47,9 @@ class Clause(BaseModel):
     conflict_note: str | None = Field(
         default=None, description="Set when the policy states two different numbers for the same limit"
     )
+    limits_note: str | None = Field(
+        default=None, description="Set when per-item limits differ by item type, so no single per-item amount applies"
+    )
     text: str = Field(min_length=1, description="Clause text copied from the policy")
 
 
@@ -96,6 +99,10 @@ class ClauseNumbers(BaseModel):
     conflict_note: str | None = Field(
         default=None,
         description='Both conflicting numbers and where each is printed, e.g. "Summary table: S$600 per article (Plus). Clause text: S$700 for any article."',
+    )
+    limits_note: str | None = Field(
+        default=None,
+        description='Per-item limits that differ by item type, e.g. "Per-item limits vary by item type: laptop/tablet S$1,000 total, phone S$500 total, jewellery S$500 total, other items S$500 each."',
     )
 
 

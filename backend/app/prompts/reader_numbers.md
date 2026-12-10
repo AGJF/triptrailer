@@ -20,6 +20,7 @@ For each clause in the list, using the chosen plan's column only. Each field has
 - `max_sgd`: the overall maximum for this benefit. If the benefit has a single cap and no per-unit amount, put that cap here.
 - `excess_sgd`: the amount the traveller pays first on each claim. If an excess is stated in a separate clause that applies to a whole section or benefit (for example "You must pay the first $100 of each claim under this section"), put that amount in `excess_sgd` on every benefit clause in that section, as well as on the excess clause itself.
 - `not_covered_on_plan`: `true` if the policy says this benefit is "Not Covered" (or does not apply) under the chosen plan. Leave its amounts `null`. Otherwise `false`.
+- `limits_note`: if the per-item limit depends on the type of item (for example different limits for laptops, phones, jewellery and other items), leave `amount_sgd` `null`, keep the overall cap in `max_sgd`, and list every type's limit for the chosen plan, for example `"Per-item limits vary by item type: laptop/tablet S$1,000 total, phone S$500 total, jewellery S$500 total, other items S$500 each."`. Otherwise `null`.
 - `conflict_note`: if the policy states two different numbers for the same limit under the chosen plan (for example the summary table and the clause text disagree), leave that field `null` and write both numbers and where each is printed, for example `"Summary table: S$600 per article (Plus). Clause text: S$700 for any article."`. Otherwise `null`.
 
 Never invent a number:
@@ -33,7 +34,7 @@ Never invent a number:
 Return one JSON object and nothing else. Numbers are plain numbers: `100`, not `"S$100"`. Missing values are `null`, never `0`.
 
 ```
-{"clauses": [{"id": "Section 16", "amount_sgd": 100, "per_hours": 6, "max_sgd": 1000, "excess_sgd": null, "not_covered_on_plan": false, "conflict_note": null}]}
+{"clauses": [{"id": "Section 16", "amount_sgd": 100, "per_hours": 6, "max_sgd": 1000, "excess_sgd": null, "not_covered_on_plan": false, "conflict_note": null, "limits_note": null}]}
 ```
 
 ## Example
