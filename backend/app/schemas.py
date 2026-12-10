@@ -44,9 +44,18 @@ class Clause(BaseModel):
     text: str = Field(min_length=1, description="Clause text copied from the policy")
 
 
+class PolicyPlans(BaseModel):
+    """Plan names found in the policy's benefit tables, lowest cover first."""
+
+    is_travel_policy: bool
+    plans: list[str] = Field(default_factory=list, description='e.g. ["Lite", "Plus", "Prestige"]')
+
+
 class ClauseMap(BaseModel):
     is_travel_policy: bool
     policy_name: str | None = None
+    plan: str | None = Field(default=None, description="Plan whose amounts were extracted")
+    plan_assumed: bool = Field(default=False, description="True if the user chose 'Not sure'")
     clauses: list[Clause]
 
 
@@ -63,6 +72,10 @@ class TripProfile(BaseModel):
     duration_days: int = Field(ge=1, le=365)
     travellers: list[Traveller] = Field(min_length=1)
     activities: list[str] = Field(default_factory=list)
+    add_ons: list[str] = Field(
+        default_factory=list,
+        description='Optional covers the user says they bought, e.g. ["winter sports"]',
+    )
     notes: str = ""
 
 

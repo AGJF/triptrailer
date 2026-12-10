@@ -3,6 +3,9 @@ from pydantic import ValidationError
 
 from app.schemas import (
     Clause,
+    ClauseMap,
+    PolicyPlans,
+    TripProfile,
     DirectorOutput,
     Scenario,
     ScenarioList,
@@ -47,6 +50,21 @@ def make_verdict(**overrides):
         "conditions_to_claim": ["Get a delay letter from the airline"],
     }
     return Verdict(**(data | overrides))
+
+
+def test_policy_plans_lists_detected_names():
+    plans = PolicyPlans(is_travel_policy=True, plans=["Lite", "Plus", "Prestige"])
+    assert plans.plans[0] == "Lite"
+
+
+def test_clause_map_records_assumed_plan():
+    clause_map = ClauseMap(is_travel_policy=True, plan="Lite", plan_assumed=True, clauses=[make_clause()])
+    assert clause_map.plan_assumed is True
+
+
+def test_trip_profile_add_ons_default_empty():
+    trip = TripProfile(destination="Niseko", duration_days=7, travellers=[{"age": 30}])
+    assert trip.add_ons == []
 
 
 def test_valid_clause_parses():
