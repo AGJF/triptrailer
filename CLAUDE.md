@@ -62,7 +62,8 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 2. Every quote must match its clause text with `rapidfuzz.fuzz.partial_ratio >= 90`, else `invalid`.
 3. An `invalid` answer is re-asked once with the verifier notes; if still invalid, the scene is `unverified`.
 4. Payout, computed from clause data, minus any excess:
-   - Simple limit: min(estimated cost, `amount_sgd`).
+   - Field meaning: `amount_sgd` is a per-unit amount (per article, per time block); `max_sgd` is the overall cap, and holds the cap when a benefit has a single cap.
+   - Simple limit: min(estimated cost, `amount_sgd` if set (one unit), `max_sgd` if set).
    - Time-based (clause has `per_hours` and the scenario has `delay_hours`): full blocks = floor(`delay_hours` / `per_hours`); payout = min(blocks × `amount_sgd`, `max_sgd` if set, estimated cost).
    - Time-based but either number is missing: no payout is computed; show the clause rate with the note "Depends on delay length".
    - If the LLM's payout differs from the computed one by more than 5%, add a verifier note.
@@ -72,8 +73,9 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
    3. Both lawyers set `wording_unclear` → `vague`.
    4. Lawyer outcomes differ → `disputed`.
    5. They agree and either gives `depends_on` → `depends`.
-   6. They agree on `not_covered` → `not_covered`.
-   7. They agree on `covered` or `partial`, and the code payout decides the label:
+   6. The benefit clause the lawyers rely on has `not_covered_on_plan: true` → `not_covered`, citing that clause, with the note "Not covered on your <plan> plan". No payout maths runs.
+   7. They agree on `not_covered` → `not_covered`.
+   8. They agree on `covered` or `partial`, and the code payout decides the label:
       - payout is 0 → contradiction: add a verifier note and use `unverified`
       - otherwise shortfall = estimated cost − payout:
         - shortfall is 0 → `covered`
@@ -94,7 +96,8 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 - Disputed scene beats: clause page with the ambiguous phrase highlighted → Advocate bubble (scale tips left) → Insurer bubble (scale tips right) → checker verifies both quotes, scale settles level, "Disputed" → traveller sends the insurer question. If either lawyer gave `depends_on`, show it in the dispute card ("It may depend on: …").
 - Vague policy scene beats: clause page with the vague phrase highlighted → both lawyers shrug → "Vague policy" → traveller sends the insurer question.
 - Invalid citation is animated too: the checker's magnifier scans the policy, red ✗ "Not in your policy", the agent retries, green ✓.
-- Every scene has a "Read more" drawer with the full clause text (and page number) and, for disputes, the full arguments.
+- Every scene has a "Read more" drawer with the full clause text and, for disputes, the full arguments.
+- Pages are always PDF pages (from the `--- page N ---` markers), never the policy's printed page numbers. The drawer labels them "PDF page 19", and the label is a link that opens the uploaded PDF at that page (`#page=19`).
 - Player controls: next/back, scene dots, autoplay (pauses on disputed scenes), arrow keys.
 
 ## Scene kit scope (build in this order)

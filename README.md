@@ -41,6 +41,8 @@ Generic summaries don't help, because they only turn long text into shorter text
 
 Every amount shows the estimate, limit and excess behind it, and every outcome links to the exact clause and page.
 
+**Prompt-versioned cache:** the Reader reads each policy once. Its clause map is cached under a key made from the PDF's hash, the chosen plan, the model and a hash of the Reader prompt, so editing the prompt automatically invalidates old results.
+
 ## Collaboration failure
 
 1. **Invalid citation:** an agent cites a clause that doesn't exist → the Verifier rejects it → that agent is re-asked with the Verifier's notes.
@@ -73,6 +75,7 @@ Every time I rejected or corrected AI output is logged, with the commit, in [AI_
 - PyMuPDF
 - Google Gen AI SDK (google-genai)
 - python-dotenv
+- RapidFuzz
 - Uvicorn
 - pytest
 - React
