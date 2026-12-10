@@ -112,3 +112,19 @@ def test_sample_missing_is_a_clear_404(tmp_path):
         response = client.get("/api/sample/events")
     assert response.status_code == 404
     assert "No recorded sample" in response.json()["detail"]["message"]
+
+
+def test_run_trace_includes_the_plan_detector_call_from_the_upload(tmp_path):
+    with make_api(tmp_path) as client:
+        uploaded = upload_demosure(client).json()
+        started = client.post("/api/runs", json={"upload_id": uploaded["upload_id"], "trip": TRIP}).json()
+        events = read_sse(client, f"/api/runs/{started['run_id']}/events")
+    assert "plan_detector" in events[-1]["result"]["trace_by_role"]
+
+
+def test_sample_policy_pdf_is_served_for_clause_links(tmp_path):
+    with make_api(tmp_path) as client:
+        response = client.get("/api/sample/policy.pdf")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")

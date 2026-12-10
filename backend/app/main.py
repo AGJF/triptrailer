@@ -74,7 +74,8 @@ def create_app(
         except LLMError as exc:
             raise HTTPException(502, {"error": type(exc).__name__, "message": exc.user_message}) from exc
         upload_id = uuid.uuid4().hex[:12]
-        uploads[upload_id] = {"pdf": data, "plans": plans.plans, "table_pages": plans.table_pages}
+        uploads[upload_id] = {"pdf": data, "plans": plans.plans, "table_pages": plans.table_pages,
+                              "trace": list(client.trace.entries)}
         while len(uploads) > MAX_UPLOADS_KEPT:
             uploads.popitem(last=False)
         seeded = hashlib.sha256(data).hexdigest() == demosure_hash
@@ -95,6 +96,7 @@ def create_app(
             injected=bool(settings.force_fault),
         )
         client = client_factory(settings)
+        client.trace.entries.extend(upload_.get("trace", []))
         run = store.create()
         events = run_pipeline(client, upload_["pdf"], plan, body.trip, plans=upload_["plans"],
                               table_pages=upload_["table_pages"], plan_assumed=body.plan_assumed, labels=labels,
@@ -135,6 +137,13 @@ def create_app(
         if not (sample_dir / "events.jsonl").exists():
             raise HTTPException(404, {"error": "NoSample", "message": "No recorded sample is available yet."})
         return sse(replay(load_recording(sample_dir), speed=speed, start=resume_from(request)))
+
+    @app.get("/api/sample/policy.pdf")
+    def sample_policy() -> FileResponse:
+        """The fictional DemoSure policy, so clause links work in the sample replay."""
+        if not DEMOSURE_PDF.exists():
+            raise HTTPException(404, {"error": "NoSamplePolicy", "message": "The sample policy is not available."})
+        return FileResponse(DEMOSURE_PDF, media_type="application/pdf")
 
     if FRONTEND_DIST.exists():
         app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
