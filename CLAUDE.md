@@ -57,7 +57,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
   - `not_covered`: the policy pays nothing.
   - `depends`: the lawyers agree, but the answer hinges on a trip detail the user controls.
   - `disputed`: the lawyers disagree.
-  - `vague`: both lawyers say the wording itself is unclear.
+  - `vague`: both lawyers say the wording itself is unclear, or a cited clause has a `conflict_note` (the policy states two different numbers).
   - `unverified`: an agent cited a fake or wrong clause twice, or the payout contradicts the lawyers; the result is hidden.
   - `incomplete`: timeout or rate limit; the other scenes still play.
 
@@ -69,7 +69,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
    - Field meaning: `amount_sgd` is a per-unit amount (per article, per time block); `max_sgd` is the overall cap, and holds the cap when a benefit has a single cap.
    - Simple limit: min(estimated cost − excess, `amount_sgd` if set (one unit), the cap).
    - The cap is `max_sgd`, unless the clause has `age_limits`: then it is picked by the scenario's `traveller_age` (under 21 → `child`, 70 or over → `adult_70_plus`, otherwise `adult_under_70`). If `traveller_age` is null, use the lowest age cap and show "Assumed the lowest age limit" (never overstate a payout). Ages 21 to 25 use the adult cap with the note "may count as a child if studying full-time".
-   - Time-based (clause has `per_hours` and the scenario has `duration_hours`: a delay, hospital stay or quarantine): full blocks = floor(`duration_hours` / `per_hours`); payout = min(blocks × `amount_sgd`, the cap, estimated cost − excess).
+   - Time-based (clause has `per_hours` and the scenario has `duration_hours`: a delay, hospital stay or quarantine): full blocks = floor(`duration_hours` / `per_hours`); payout = min(blocks × `amount_sgd` − excess, the cap). These are fixed cash allowances, so the cost estimate never caps them; it only decides the shortfall wording, and the note "Fixed allowance: $X per full N hours, paid regardless of cost." is added (D24).
    - The numbers come from the benefit clause both lawyers cite (first one), otherwise the advocate's first cited benefit. If both say covered or partial but neither cites a benefit clause → `unverified`.
    - Disputed and vague scenes show no payout. Each lawyer's own estimate appears only in the debate view, labelled as theirs.
    - Time-based but either number is missing: no payout is computed; show the clause rate with the note "Depends on delay length".
@@ -77,13 +77,13 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 5. Scene outcome, first matching rule wins:
    1. Timeout or rate limit → `incomplete`.
    2. A citation still invalid after the retry → `unverified`.
-   3. `vague`, in either of two cases:
+   3. The benefit clause the lawyers rely on has `not_covered_on_plan: true` → `not_covered`, citing that clause, with the note "Not covered on your <plan> plan". No payout maths runs. This is a fact from the policy table, so it beats a dispute, a vague flag or `depends_on` (D23).
+   4. `vague`, in either of two cases:
       - both lawyers set `wording_unclear` → label "≈ Vague policy";
       - a clause the lawyers cite has a `conflict_note` (the policy states two different numbers) → label "≈ Policy gives two different limits", show both numbers, and the insurer question names both, e.g. "Your summary table says S$600 per article on the Plus plan, but Section 19 says S$700. Which limit applies to my claim?" No payout maths runs.
-   4. Lawyers disagree on whether the policy pays (covered or partial vs not_covered) → `disputed` (D19). Covered vs partial is agreement: the code's payout picks the label; if no payout can be computed, the label is `partial`.
-   5. They agree and either gives `depends_on` → `depends`.
-   6. A clause the lawyers cite has a `limits_note` (per-item limits differ by item type) → keep the lawyers' agreed label but compute no payout: the scene shows the overall cap plus the note, and the money bar says "Limit depends on item type, see clause". A confidently wrong number is worse than no number.
-   7. The benefit clause the lawyers rely on has `not_covered_on_plan: true` → `not_covered`, citing that clause, with the note "Not covered on your <plan> plan". No payout maths runs.
+   5. Lawyers disagree on whether the policy pays (covered or partial vs not_covered) → `disputed` (D19). Covered vs partial is agreement: the code's payout picks the label; if no payout can be computed, the label is `partial`.
+   6. They agree and either gives `depends_on` → `depends`.
+   7. A clause the lawyers cite has a `limits_note` (per-item limits differ by item type) → keep the lawyers' agreed label but compute no payout: the scene shows the overall cap plus the note, and the money bar says "Limit depends on item type, see clause". A confidently wrong number is worse than no number.
    8. They agree on `not_covered` → `not_covered`.
    9. They agree on `covered` or `partial`, and the code payout decides the label:
       - payout is 0 → contradiction: add a verifier note and use `unverified`
@@ -91,14 +91,15 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
         - shortfall is 0 → `covered`
         - shortfall ≤ excess (only the excess is missing) → `covered`, and the money bar says "You pay $X excess"
         - shortfall > excess → `partial`
-      - Test cases: $1,500 cost, $1,400 payout, $100 excess → `covered`; $1,200 phone, $500 item limit → `partial`; $2,500 bill, $2,000 limit, $100 excess, $1,900 payout → `partial`; 9h delay, $150 cost, $100 payout → `partial`
+      - Test cases: $1,500 cost, $1,400 payout, $100 excess → `covered`; $1,200 phone, $500 item limit → `partial`; $2,500 bill, $2,000 limit, $100 excess, $2,000 payout → `partial` (excess first, D18); 9h delay, $150 cost, $100 payout → `partial`
       - payout can't be computed (no amount in the clause) → keep the lawyers' label and add the note "Amount not stated in policy"
 
 Required Verifier test cases (write these first, from the policy, not from the implementation):
 - Every rule in the outcome order above, including which rule wins when two apply.
 - Excess only: shortfall equal to the excess → `covered` with "You pay $X excess".
 - Time blocks: DemoSure 9 hours at $100 per 6 hours → $100; FWD Business 9 hours at $50 per 3 hours (max $800) → $150.
-- `not_covered_on_plan` → `not_covered` with the plan note, no payout maths.
+- `not_covered_on_plan` → `not_covered` with the plan note, no payout maths, even when the lawyers disagree (advocate covered, insurer not_covered) or one adds `depends_on`.
+- Time-based allowance above the cost estimate: DemoSure 13 hours, $120 cost → 2 blocks, payout $200 (`covered`).
 - FWD medical, Business plan: `traveller_age` 72, $150,000 bill, `age_limits` adult_70_plus $100,000 → payout $100,000 (partial); the same bill at age 40 → $150,000 (covered).
 - FWD phone theft ($1,400 phone, baggage cap $5,000, `limits_note` set) → no computed payout; the money bar says "Limit depends on item type, see clause".
 - Lawyers agree on covered but the computed payout is 0 → `unverified` with a note.
@@ -119,7 +120,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
 - Invalid citation is animated too: the checker's magnifier scans the policy, red ✗ "Not in your policy", the agent retries, green ✓.
 - Every scene has a "Read more" drawer with the full clause text and, for disputes, the full arguments.
 - Pages are always PDF pages (from the `--- page N ---` markers), never the policy's printed page numbers. The drawer labels them "PDF page 19", and the label is a link that opens the uploaded PDF at that page (`#page=19`).
-- Player controls: next/back, scene dots, autoplay (pauses on disputed scenes), arrow keys.
+- Player controls: next/back, scene dots, autoplay (pauses on disputed, vague and depends scenes, which ask the user to act; D25), arrow keys.
 
 ## Scene kit scope (build in this order)
 1. Minimal kit first: 2 backgrounds (generic travel/city, generic indoor), traveller with 3 poses (standing, hurt/worried, happy), simple advocate and insurer figures, checker, scale and magnifier props, all callouts.
@@ -135,7 +136,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
   - `bad_citation_twice`: the retry also fails, so the scene becomes `unverified`.
   - `timeout`: one scenario's lawyer call times out, so that scene becomes `incomplete` and the others still play.
 - With no API key the app still starts and the sample replay works.
-- Comparison mode: two PDFs, scenarios generated once, lawyers + verifier run per policy, split-screen scenes, winner per scenario in the credits.
+- Comparison mode (two PDFs side by side): deferred, NOT BUILT. Do not build it. The same insight is shown by running one trip on two policies, one trailer after the other.
 
 ## Error states (each must be designed, not a raw error)
 - Not a PDF / over 15 MB / scanned PDF with no text / not a travel policy → friendly message + upload again.
@@ -159,6 +160,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
 ## Design spec (D21: cinematic trailer)
 - Feel: a movie trailer you're about to watch. Dark theatre, film grain, letterbox bars, a big play button, voice-over taglines. The trust comes from the content: exact quotes, PDF-page links and transparent money.
 - Film metaphor everywhere: the policy is "the script", the trip is "cast & location", processing is "now filming", the result is "the premiere"; the agents are the crew (script supervisor = Reader, screenwriter = Scriptwriter, two lawyers, fact-checker = Verifier, director).
+- Fonts are bundled with @fontsource (Latin subset, only the weights used), never loaded from a CDN, so the app works offline (D26).
 - Fonts: Inter for all body text and UI; Bebas Neue only for big trailer titles, scene captions and crew roles. Sizes 14 / 16 / 20 / 28 / 40, plus 52 / 56 / 96 for display titles only; body 16, minimum 14.
 - Spacing: 4, 8, 12, 16, 24, 32, 48 px only.
 - Colours (tokens in `frontend/src/index.css`, use the tokens, never raw hex): theatre #0B0D12, panel #151A23, text #F3F4F6, muted #9CA3AF, line #262C38, gold accent #F5B83D, primary #3B82F6.

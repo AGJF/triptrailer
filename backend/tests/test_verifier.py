@@ -202,6 +202,22 @@ def test_not_covered_on_plan_wins_even_if_lawyers_say_covered():
     assert any("Not covered on your Plus plan" in n for n in scene.verifier_notes)
 
 
+def test_not_covered_on_plan_beats_a_dispute():
+    cites = [("Section 22-benefit-1", "We will pay for such unauthorised transactions.")]
+    adv = verdict("advocate", "covered", cites, payout=800)
+    ins = verdict("insurer", "not_covered", cites, payout=0)
+    scene = verify_scene(scenario(800, clause_ids=["Section 22-benefit-1"]), adv, ins, SINGLIFE_PLUS)
+    assert (scene.outcome, scene.payout_sgd, scene.you_pay_sgd) == ("not_covered", 0, 800)
+    assert any("Not covered on your Plus plan" in n for n in scene.verifier_notes)
+
+
+def test_not_covered_on_plan_beats_depends_on():
+    cites = [("Section 22-benefit-1", "We will pay for such unauthorised transactions.")]
+    adv, ins = both("covered", cites, payout=800, depends_on="whether you reported the theft to the police")
+    scene = verify_scene(scenario(800, clause_ids=["Section 22-benefit-1"]), adv, ins, SINGLIFE_PLUS)
+    assert scene.outcome == "not_covered"
+
+
 def test_agreed_not_covered_pays_nothing():
     cites = [("7.1", "We will not pay any claim arising from a pre-existing condition.")]
     adv, ins = both("not_covered", cites, payout=0)

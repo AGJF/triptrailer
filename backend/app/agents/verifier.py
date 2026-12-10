@@ -118,8 +118,16 @@ def verify_scene(
         return _scene(scenario, advocate, insurer, "unverified", problems)
 
     cited = _cited(advocate, clause_map) + _cited(insurer, clause_map)
+    cost = scenario.estimated_cost_sgd
+    benefit = _primary_benefit(advocate, insurer, clause_map)
 
-    # 3. Vague: the policy's words or numbers can't settle it.
+    # 3. The benefit is "Not Covered" on the chosen plan: a fact from the policy table, so it
+    # beats any argument, dispute or condition.
+    if benefit is not None and benefit.not_covered_on_plan:
+        notes.append(f"Not covered on your {clause_map.plan or 'chosen'} plan (clause {benefit.id}).")
+        return _scene(scenario, advocate, insurer, "not_covered", notes, payout_sgd=0, you_pay_sgd=cost)
+
+    # 4. Vague: the policy's words or numbers can't settle it.
     conflict = next((c for c in cited if c.conflict_note), None)
     if conflict is not None:
         notes.append(f"Clause {conflict.id}: {conflict.conflict_note}")
@@ -127,32 +135,24 @@ def verify_scene(
     if advocate.wording_unclear and insurer.wording_unclear:
         return _scene(scenario, advocate, insurer, "vague", notes, label="Vague policy")
 
-    # 4. The lawyers disagree on whether the policy pays (D19). Covered vs partial is a money
+    # 5. The lawyers disagree on whether the policy pays (D19). Covered vs partial is a money
     # question, which the code settles below, so it is not a dispute.
     pays = {advocate.outcome != "not_covered", insurer.outcome != "not_covered"}
     if len(pays) > 1:
         return _scene(scenario, advocate, insurer, "disputed", notes)
 
-    # 5. They agree, but the answer hinges on a fact the traveller knows.
+    # 6. They agree, but the answer hinges on a fact the traveller knows.
     if advocate.depends_on or insurer.depends_on:
         return _scene(scenario, advocate, insurer, "depends", notes)
 
     # If they split covered/partial and no payout can be computed, keep the cautious label.
     agreed = advocate.outcome if advocate.outcome == insurer.outcome else "partial"
-    cost = scenario.estimated_cost_sgd
 
-    # 6. Per-item limits that vary by item type: keep the label, compute nothing.
+    # 7. Per-item limits that vary by item type: keep the label, compute nothing.
     varying = next((c for c in cited if c.limits_note), None)
     if varying is not None:
         notes.append(f"Limit depends on item type, see clause {varying.id}: {varying.limits_note}")
         return _scene(scenario, advocate, insurer, agreed, notes)
-
-    benefit = _primary_benefit(advocate, insurer, clause_map)
-
-    # 7. The benefit is "Not Covered" on the chosen plan.
-    if benefit is not None and benefit.not_covered_on_plan:
-        notes.append(f"Not covered on your {clause_map.plan or 'chosen'} plan (clause {benefit.id}).")
-        return _scene(scenario, advocate, insurer, "not_covered", notes, payout_sgd=0, you_pay_sgd=cost)
 
     # 8. Both say not covered.
     if agreed == "not_covered":
