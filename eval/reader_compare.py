@@ -4,9 +4,9 @@ Usage (from backend/, venv active):
     python ../eval/reader_compare.py ../data/policies/singlife.pdf --plan Plus --out <folder outside the repo>
 
 Setups:
-    A  smart model, one call
-    B  fast model for texts, fast model for the numbers pass
-    D  fast model for texts, smart model for the numbers pass
+    D+  fast model copies texts in parallel chunks, smart model reads the numbers
+
+Earlier one-call and unchunked setups (A, B, D) are recorded in docs/decisions.md (D15).
 Clause maps contain policy text, so --out must not be inside the repo.
 """
 
@@ -29,9 +29,7 @@ from app.settings import Settings  # noqa: E402
 from app.text import normalise_for_match as norm  # noqa: E402
 
 SETUPS = {
-    "A": {"reader_tier": "smart", "mode": "one_call", "numbers_tier": "smart"},
-    "B": {"reader_tier": "fast", "mode": "two_step", "numbers_tier": "fast"},
-    "D": {"reader_tier": "fast", "mode": "two_step", "numbers_tier": "smart"},
+    "D+": {"reader_tier": "fast", "reader_numbers_tier": "smart"},
 }
 
 
@@ -73,18 +71,16 @@ SINGLIFE_PLUS_CHECKS = [
 
 
 async def run_setup(name: str, base: Settings, pdf_bytes: bytes, plan: str, out: Path) -> dict:
-    cfg = SETUPS[name]
-    settings = dataclasses.replace(base, reader_tier=cfg["reader_tier"])
+    settings = dataclasses.replace(base, **SETUPS[name])
     client = LLMClient(settings, make_provider(settings))
     started = time.perf_counter()
     error = ""
     clause_map = None
     try:
-        plans = await detect_plans(client, extract_pages(pdf_bytes)) if cfg["mode"] == "two_step" else None
+        plans = await detect_plans(client, extract_pages(pdf_bytes))
         with tempfile.TemporaryDirectory() as cache:
             clause_map = await read_policy(
-                client, pdf_bytes, plan, cache_dir=Path(cache), mode=cfg["mode"],
-                numbers_tier=cfg["numbers_tier"], table_pages=plans.table_pages if plans else None,
+                client, pdf_bytes, plan, plans=plans.plans, table_pages=plans.table_pages, cache_dir=Path(cache),
             )
     except LLMError as exc:
         error = f"{type(exc).__name__}: {exc}"
@@ -116,7 +112,7 @@ async def main() -> int:
     parser.add_argument("pdf", type=Path)
     parser.add_argument("--plan", required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--setups", default="A,B,D")
+    parser.add_argument("--setups", default="D+")
     args = parser.parse_args()
 
     repo = Path(__file__).resolve().parents[1]

@@ -10,7 +10,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 ## Architecture
 - `backend/`: Python 3.13, FastAPI. `frontend/`: React + TypeScript (Vite), Tailwind CSS, Framer Motion.
 - On upload, a Plan detector (MODEL_FAST, first pages only) lists the plan names in the benefit tables; the user picks one while writing the trip. "Not sure" uses the lowest plan with `plan_assumed: true`.
-- Pipeline: [Reader (chosen plan's amounts only) ∥ Trip parser] → Scriptwriter → for each scenario in parallel [Advocate ∥ Insurer's lawyer] → Verifier (pure code) → Director.
+- Pipeline: [Reader (text pass, then numbers pass for the chosen plan) ∥ Trip parser] → Scriptwriter → for each scenario in parallel [Advocate ∥ Insurer's lawyer] → Verifier (pure code) → Director.
 - Progress is streamed to the frontend over Server-Sent Events (SSE).
 - Every run is recorded to `runs/<run_id>/` (events, result, trace) so it can be replayed without an API key.
 - Agent input/output contracts are Pydantic models in `backend/app/schemas.py`. Never change them without updating the tests.
@@ -19,8 +19,12 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 ## LLM
 - All LLM calls go through `backend/app/llm.py` (validation, retries, tracing, record/replay). Never call a provider SDK anywhere else.
 - Provider chosen by `LLM_PROVIDER` (default `gemini`, free tier). Two models: `MODEL_SMART` (about 20 requests a day) and `MODEL_FAST` (about 500 a day).
-- Model per role: Reader uses `MODEL_READER` (default smart); lawyers use `MODEL_LAWYERS` (default fast, smart only for the live demo); Plan detector, Trip parser, Scriptwriter and Director always use fast.
-- The Reader makes one call for the whole policy (no chunking). Its clause map is cached in `cache/` keyed by PDF hash + plan + Reader prompt version + model, so each policy is read once.
+- Model per role: Reader text pass uses `MODEL_READER` (default fast), Reader numbers pass uses `MODEL_READER_NUMBERS` (default smart); lawyers use `MODEL_LAWYERS` (default fast, smart only for the live demo); Plan detector, Trip parser, Scriptwriter and Director always use fast.
+- The Reader has two passes (D15), one prompt per job:
+  - Text pass (`reader.md`, fast): the policy is split into about 10-page chunks at section headings with one page of overlap, read in parallel, merged and de-duplicated in code. It copies words only, never numbers.
+  - Grounding: every clause's text must appear in the policy. Failing clauses get one targeted re-ask (only those ids); anything still not found is dropped and listed in `dropped_clause_ids`. A failed re-ask never crashes the Reader.
+  - Numbers pass (`reader_numbers.md`, smart, one call): the summary-table pages plus any page naming two or more plans (tables inside clauses) fill in amounts, caps, excesses (spread to the whole section) and `not_covered_on_plan`.
+  - Cache in `cache/`: the text pass is keyed by PDF hash + model + prompt hash + chunking version (shared by all plans); the numbers pass adds plan + model + its prompt hash.
 - The Director writes all scenes in one call, not one call per scene.
 - Free-tier limits: a per-model rate limiter (`RPM_SMART`, `RPM_FAST`) queues calls above the per-minute limit; `MAX_CONCURRENT_CALLS` caps parallel calls; retry 429, 5xx and timeouts with exponential backoff and jitter (max 3); fail fast on 401/403.
 - Daily quotas reset at 4 pm Singapore time. On demo day, run nothing before the live run; REPLAY is the backup.
