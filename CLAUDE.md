@@ -79,9 +79,10 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
       - a clause the lawyers cite has a `conflict_note` (the policy states two different numbers) → label "≈ Policy gives two different limits", show both numbers, and the insurer question names both, e.g. "Your summary table says S$600 per article on the Plus plan, but Section 19 says S$700. Which limit applies to my claim?" No payout maths runs.
    4. Lawyer outcomes differ → `disputed`.
    5. They agree and either gives `depends_on` → `depends`.
-   6. The benefit clause the lawyers rely on has `not_covered_on_plan: true` → `not_covered`, citing that clause, with the note "Not covered on your <plan> plan". No payout maths runs.
-   7. They agree on `not_covered` → `not_covered`.
-   8. They agree on `covered` or `partial`, and the code payout decides the label:
+   6. A clause the lawyers cite has a `limits_note` (per-item limits differ by item type) → keep the lawyers' agreed label but compute no payout: the scene shows the overall cap plus the note, and the money bar says "Limit depends on item type, see clause". A confidently wrong number is worse than no number.
+   7. The benefit clause the lawyers rely on has `not_covered_on_plan: true` → `not_covered`, citing that clause, with the note "Not covered on your <plan> plan". No payout maths runs.
+   8. They agree on `not_covered` → `not_covered`.
+   9. They agree on `covered` or `partial`, and the code payout decides the label:
       - payout is 0 → contradiction: add a verifier note and use `unverified`
       - otherwise shortfall = estimated cost − payout:
         - shortfall is 0 → `covered`
@@ -91,6 +92,12 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
       - payout can't be computed (no amount in the clause) → keep the lawyers' label and add the note "Amount not stated in policy"
 
 Required Verifier test cases (write these first, from the policy, not from the implementation):
+- Every rule in the outcome order above, including which rule wins when two apply.
+- Excess only: shortfall equal to the excess → `covered` with "You pay $X excess".
+- Time blocks: DemoSure 9 hours at $100 per 6 hours → $100; FWD Business 9 hours at $50 per 3 hours (max $800) → $150.
+- `not_covered_on_plan` → `not_covered` with the plan note, no payout maths.
+- FWD phone theft ($1,400 phone, baggage cap $5,000, `limits_note` set) → no computed payout; the money bar says "Limit depends on item type, see clause".
+- Lawyers agree on covered but the computed payout is 0 → `unverified` with a note.
 - Singlife S19 baggage, Plus plan: `conflict_note` (table S$600 vs clause S$700) → `vague` with the "two different limits" label and both numbers in the insurer question.
 - DemoSure traps from `eval/ground_truth.yaml`: ankle $1,500 → covered, pays $1,400 ("You pay $100 excess"); 9-hour delay → partial $100; $1,200 phone → partial $500; $2,500 bill with $2,000 limit and $100 excess → partial $1,900.
 
