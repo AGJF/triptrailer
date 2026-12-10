@@ -1,0 +1,114 @@
+import dataclasses
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.llm import FakeLLM, LLMClient
+from app.main import create_app
+from app.runs import RunStore
+from tests.test_llm import make_settings
+from tests.test_pipeline import Responder
+
+DEMOSURE = Path(__file__).resolve().parents[2] / "data" / "demo_policy" / "demosure.pdf"
+TRIP = "Me (34) and my mum (66), a week skiing in Niseko"
+
+
+class ApiResponder(Responder):
+    def __call__(self, system: str, user: str):
+        if system.splitlines()[0] == "# Plan detector":
+            return {"is_travel_policy": True, "plans": [], "table_pages": []}
+        return super().__call__(system, user)
+
+
+async def _no_sleep(seconds):
+    return None
+
+
+def make_api(tmp_path, api_key="test-key"):
+    settings = dataclasses.replace(make_settings(), api_key=api_key)
+    factory = lambda s: LLMClient(s, FakeLLM(responder=ApiResponder()), sleep=_no_sleep)  # noqa: E731
+    app = create_app(settings=settings, client_factory=factory, store=RunStore(tmp_path / "runs"),
+                     sample_dir=tmp_path / "sample", cache_dir=tmp_path / "cache")
+    return TestClient(app)
+
+
+def read_sse(client: TestClient, url: str, headers: dict | None = None) -> list[dict]:
+    events = []
+    with client.stream("GET", url, headers=headers or {}) as response:
+        assert response.status_code == 200
+        for line in response.iter_lines():
+            if line.startswith("data: "):
+                events.append(json.loads(line[6:]))
+    return events
+
+
+def upload_demosure(client: TestClient):
+    return client.post("/api/uploads", files={"pdf": ("demosure.pdf", DEMOSURE.read_bytes(), "application/pdf")})
+
+
+def test_upload_rejects_a_file_that_is_not_a_pdf(tmp_path):
+    with make_api(tmp_path) as client:
+        response = client.post("/api/uploads", files={"pdf": ("notes.txt", b"hello", "text/plain")})
+    assert response.status_code == 400
+    assert "isn't a PDF" in response.json()["detail"]["message"]
+
+
+def test_without_api_key_live_mode_points_to_the_sample(tmp_path):
+    with make_api(tmp_path, api_key="") as client:
+        response = upload_demosure(client)
+    assert response.status_code == 503
+    assert "Watch the recorded sample" in response.json()["detail"]["message"]
+
+
+def test_upload_run_and_stream_to_the_end(tmp_path):
+    with make_api(tmp_path) as client:
+        uploaded = upload_demosure(client).json()
+        assert uploaded["seeded"] is True
+        started = client.post("/api/runs", json={"upload_id": uploaded["upload_id"], "trip": TRIP}).json()
+        assert started["labels"] == {"mode": "live", "source": "seeded", "injected": False}
+        events = read_sse(client, f"/api/runs/{started['run_id']}/events")
+    assert events[0]["type"] == "stage_started"
+    assert events[-1]["type"] == "done"
+    assert events[-1]["result"]["labels"]["source"] == "seeded"
+    assert [e["t"] for e in events] == sorted(e["t"] for e in events)
+
+    folder = tmp_path / "runs" / started["run_id"]
+    recorded = [json.loads(line) for line in (folder / "events.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(recorded) == len(events)
+    assert json.loads((folder / "result.json").read_text(encoding="utf-8"))["scenes"]
+    assert json.loads((folder / "trace.json").read_text(encoding="utf-8"))
+
+
+def test_reconnect_resumes_after_the_last_event_seen(tmp_path):
+    with make_api(tmp_path) as client:
+        uploaded = upload_demosure(client).json()
+        run_id = client.post("/api/runs", json={"upload_id": uploaded["upload_id"], "trip": TRIP}).json()["run_id"]
+        everything = read_sse(client, f"/api/runs/{run_id}/events")
+        resumed = read_sse(client, f"/api/runs/{run_id}/events", headers={"Last-Event-ID": "4"})
+    assert resumed == everything[5:]
+
+
+def test_unknown_upload_asks_to_upload_again(tmp_path):
+    with make_api(tmp_path) as client:
+        response = client.post("/api/runs", json={"upload_id": "nope", "trip": TRIP})
+    assert response.status_code == 404
+
+
+def test_sample_replays_a_recorded_run_as_replay(tmp_path):
+    with make_api(tmp_path) as client:
+        uploaded = upload_demosure(client).json()
+        run_id = client.post("/api/runs", json={"upload_id": uploaded["upload_id"], "trip": TRIP}).json()["run_id"]
+        live = read_sse(client, f"/api/runs/{run_id}/events")
+        (tmp_path / "runs" / run_id).rename(tmp_path / "sample")
+        replayed = read_sse(client, "/api/sample/events?speed=1000")
+    assert [e["type"] for e in replayed] == [e["type"] for e in live]
+    assert all(e["mode"] == "replay" for e in replayed)
+    assert replayed[-1]["result"]["labels"]["mode"] == "replay"
+
+
+def test_sample_missing_is_a_clear_404(tmp_path):
+    with make_api(tmp_path) as client:
+        response = client.get("/api/sample/events")
+    assert response.status_code == 404
+    assert "No recorded sample" in response.json()["detail"]["message"]

@@ -4,3 +4,4 @@ pymupdf
 google-genai
 python-dotenv
 rapidfuzz
+python-multipart
