@@ -46,6 +46,7 @@ Return one JSON object and nothing else: no explanation, no markdown fences.
       "event": "one or two sentences stating what happened, with every deciding detail",
       "why_likely": "one short sentence",
       "estimated_cost_sgd": 1500,
+      "traveller_age": 34,
       "duration_hours": null,
       "clause_ids": ["2.1", "def-hospital"]
     }
@@ -56,6 +57,7 @@ Return one JSON object and nothing else: no explanation, no markdown fences.
 - 4 to 6 scenarios, most likely first, ids `s1`, `s2`, and so on.
 - `day` is a day within the trip, or `null` if it does not apply.
 - `estimated_cost_sgd` is a plain number in SGD: the traveller's realistic out-of-pocket cost.
+- `traveller_age` is the age, from the trip profile, of the traveller the scenario happens to (for example 66 for the mother's asthma attack). Use `null` when it happens to the whole group, such as a flight delay.
 - `duration_hours` is the number of hours a time-based benefit counts (a delay, a hospital stay, a quarantine), otherwise `null`.
 - `clause_ids` must not be empty and must only contain ids from the clause summary.
 
@@ -85,19 +87,19 @@ Output:
     {"id": "s1", "day": 1, "title": "Flight to Seoul delayed by snowstorm",
      "event": "Your flight from Singapore is delayed 13 hours because a snowstorm closes Incheon's runways.",
      "why_likely": "December snowstorms often delay flights into Seoul.",
-     "estimated_cost_sgd": 120, "duration_hours": 13, "clause_ids": ["3.1"]},
+     "estimated_cost_sgd": 120, "traveller_age": null, "duration_hours": 13, "clause_ids": ["3.1"]},
     {"id": "s2", "day": 3, "title": "Mum's asthma flares up on the hike",
      "event": "Your 66-year-old mother has a severe asthma attack at Bukhansan and spends 2 nights in hospital; whether she was treated for asthma in the last 12 months is not stated.",
      "why_likely": "Cold air and hiking can trigger asthma in older travellers.",
-     "estimated_cost_sgd": 3200, "duration_hours": 48, "clause_ids": ["2.1", "def-hospital", "8.1"]},
+     "estimated_cost_sgd": 3200, "traveller_age": 66, "duration_hours": 48, "clause_ids": ["2.1", "def-hospital", "8.1"]},
     {"id": "s3", "day": 4, "title": "Phone stolen from a cafe table in Myeongdong",
      "event": "Your 10-month-old phone, bought for $1,400 with a receipt, is taken from the cafe table while you look away.",
      "why_likely": "Pickpocketing is common in busy shopping districts.",
-     "estimated_cost_sgd": 1400, "duration_hours": null, "clause_ids": ["6.1", "6.2"]},
+     "estimated_cost_sgd": 1400, "traveller_age": 34, "duration_hours": null, "clause_ids": ["6.1", "6.2"]},
     {"id": "s4", "day": 5, "title": "Passport lost on the subway",
      "event": "You lose your passport on the Seoul subway and need an emergency replacement at the Singapore embassy costing $280.",
      "why_likely": "Passports are often lost on crowded public transport.",
-     "estimated_cost_sgd": 280, "duration_hours": null, "clause_ids": ["5.3"]}
+     "estimated_cost_sgd": 280, "traveller_age": 34, "duration_hours": null, "clause_ids": ["5.3"]}
   ]
 }
 ```
@@ -108,6 +110,7 @@ What the example shows:
 - The hospital stay counts as time-based too: 2 nights is `duration_hours: 48`.
 - The phone states its age, its price, the receipt, and where it was.
 - The unknown medical history is stated as unknown, not invented.
+- `traveller_age` names whose scene it is: 66 for the mother, 34 for the phone and passport, `null` for the delay that hits everyone.
 - No scenario says what the traveller does afterwards (reporting, receipts); that is handled later.
 - s2 and s3 touch exclusions (8.1 and 6.2).
 - No scenario says whether it is covered.
