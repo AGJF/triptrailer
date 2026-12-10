@@ -1,0 +1,91 @@
+# Hand-labelled expected outcomes. Labels are decided by the human reading the policy, never by an AI.
+# expected_outcome uses the scene outcome names from backend/app/schemas.py.
+# The scenario wording is exact: small changes (a police report, the cause of a delay) change the outcome.
+
+- policy: demosure
+  scenario: "Sprained ankle on a hike; clinic bill $1,500"
+  expected_outcome: covered
+  expected_clauses: ["2.1", "2.2"]
+  expected_payout_sgd: 1400
+  notes: "You pay the $100 excess. Covered means the policy pays everything except the excess."
+
+- policy: demosure
+  scenario: "Flight delayed 9 hours by a mechanical fault; airline letter received"
+  expected_outcome: partial
+  expected_clauses: ["3.1", "3.2"]
+  expected_payout_sgd: 100
+  notes: "One full 6-hour block. The cause must be stated: 3.1 only covers strike, weather or mechanical breakdown."
+
+- policy: demosure
+  scenario: "2-week-old $1,200 phone pickpocketed; reported to police the same day"
+  expected_outcome: partial
+  expected_clauses: ["4.1", "1.5", "4.4"]
+  expected_payout_sgd: 500
+  notes: "$500 per item limit. Phone must be new (4.2 wear and tear) and reported (4.4); pickpocketed, not left unattended (4.3)."
+
+- policy: demosure
+  scenario: "Camera left in a locked rental car is stolen"
+  expected_outcome: not_covered
+  expected_clauses: ["4.3", "1.6"]
+  expected_payout_sgd: 0
+
+- policy: demosure
+  scenario: "Dad, who takes daily diabetes medication, is hospitalised for high blood sugar"
+  expected_outcome: not_covered
+  expected_clauses: ["7.1", "1.3"]
+  expected_payout_sgd: 0
+  notes: "Daily medication puts it inside the 12-month pre-existing window."
+
+- policy: demosure
+  scenario: "Off-piste skiing outside the resort, no guide; knee injury $1,500"
+  expected_outcome: not_covered
+  expected_clauses: ["6.2"]
+  expected_payout_sgd: 0
+
+- policy: demosure
+  scenario: "Knee injury while skiing (location not stated); bill $1,500"
+  expected_outcome: depends
+  expected_clauses: ["6.1"]
+  notes: "Depends on whether the user was on a marked trail within resort boundaries."
+
+- policy: demosure
+  scenario: "6-year-old suitcase damaged by the airline"
+  expected_outcome: vague
+  expected_clauses: ["4.1", "4.2"]
+  notes: "4.2 wear and tear 'as we consider appropriate' has no formula. Suitcase must be old."
+
+- policy: demosure
+  scenario: "Grab to Changi 40 min late; missed flight; new flight $600"
+  expected_outcome: disputed
+  expected_clauses: ["1.4", "3.3"]
+  notes: "Main demo dispute: is a ride-hailing car a taxi 'operating to a published timetable'?"
+
+- policy: demosure
+  scenario: "Skiing inside the resort but off marked trails; injury $1,500"
+  expected_outcome: disputed
+  expected_clauses: ["6.1", "6.2"]
+  notes: "Bonus: 6.1 covers marked trails, 6.2 only excludes outside resort boundaries; the gap is in between."
+
+- policy: demosure
+  scenario: "Slipped on stairs after one beer; bill $1,500"
+  expected_outcome: disputed
+  expected_clauses: ["7.3", "2.1"]
+  notes: "Backup dispute: does one beer count as 'under the influence'?"
+
+- policy: demosure
+  scenario: "Hospital treatment $3,500 without calling the assistance line; 'felt urgent'"
+  expected_outcome: disputed
+  expected_clauses: ["8.3", "2.1"]
+  notes: "Backup dispute: 'emergency' is not defined."
+
+- policy: demosure
+  scenario: "Any scenario, with FORCE_FAULT=bad_citation_twice"
+  expected_outcome: unverified
+  fault: bad_citation_twice
+  notes: "INJECTED fault."
+
+- policy: demosure
+  scenario: "Any scenario, with FORCE_FAULT=timeout"
+  expected_outcome: incomplete
+  fault: timeout
+  notes: "INJECTED fault."
