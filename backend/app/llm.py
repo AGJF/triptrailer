@@ -36,6 +36,12 @@ class TransientError(LLMError):
     user_message = "The AI service is busy. Retrying…"
 
 
+class LLMTimeout(TransientError):
+    """The model took longer than the tier's timeout. Retried less than other transient errors."""
+
+    user_message = "The AI is taking too long. Retrying…"
+
+
 class PermanentError(LLMError):
     """Not worth retrying: bad key, unknown model, bad request."""
 
@@ -213,7 +219,13 @@ class LLMClient:
     async def _send(
         self, role: str, tier: Tier, limits: TierLimits, system: str, user: str, json_schema: dict
     ) -> tuple[ProviderResponse, int]:
-        """Call the provider, retrying transient errors with exponential backoff and jitter."""
+        """Call the provider, retrying transient errors with exponential backoff and jitter.
+
+        Rate limits and server errors get up to MAX_TRANSIENT_RETRIES retries. Timeouts get the
+        tier's `max_timeout_retries`, because a slow model is usually slow again and each retry
+        of a slow smart call spends scarce daily quota.
+        """
+        timeouts = 0
         for retry in range(MAX_TRANSIENT_RETRIES + 1):
             try:
                 await self._limiters[tier].acquire()
@@ -224,12 +236,16 @@ class LLMClient:
             try:
                 async with self._semaphore:
                     response = await self.provider.generate(
-                        limits.model, system, user, json_schema, self.settings.timeout_seconds
+                        limits.model, system, user, json_schema, limits.timeout_seconds
                     )
                 return response, int((time.perf_counter() - started) * 1000)
             except TransientError as exc:
                 latency_ms = int((time.perf_counter() - started) * 1000)
                 self.trace.add(TraceEntry(role=role, model=limits.model, attempt=retry + 1, outcome="transient", latency_ms=latency_ms, error=str(exc)))
+                if isinstance(exc, LLMTimeout):
+                    timeouts += 1
+                    if timeouts > limits.max_timeout_retries:
+                        raise
                 if retry == MAX_TRANSIENT_RETRIES:
                     raise
                 await self._sleep(BACKOFF_BASE_SECONDS * 2**retry + random.uniform(0, 1))
@@ -281,7 +297,7 @@ class GeminiProvider:
                 timeout=timeout,
             )
         except TimeoutError as exc:
-            raise TransientError(f"timed out after {timeout}s") from exc
+            raise LLMTimeout(f"timed out after {timeout}s") from exc
         except errors.APIError as exc:
             if exc.code == 429 or exc.code >= 500:
                 raise TransientError(f"HTTP {exc.code}: {exc.message}") from exc

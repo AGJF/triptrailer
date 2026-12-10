@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from app.llm import (
     FakeLLM,
     InvalidOutput,
+    LLMTimeout,
     LLMClient,
     PermanentError,
     ProviderResponse,
@@ -26,12 +27,12 @@ def make_settings(prices: bool = True, max_concurrent: int = 3, rpd: int = 500) 
     return Settings(
         provider="fake",
         api_key="",
-        smart=TierLimits("smart-model", rpm=1000, rpd=rpd, price_input_per_m=price_in, price_output_per_m=price_out),
+        smart=TierLimits("smart-model", rpm=1000, rpd=rpd, price_input_per_m=price_in, price_output_per_m=price_out,
+                         timeout_seconds=300, max_timeout_retries=1),
         fast=TierLimits("fast-model", rpm=1000, rpd=rpd, price_input_per_m=price_in, price_output_per_m=price_out),
         reader_tier="smart",
         lawyer_tier="fast",
         max_concurrent_calls=max_concurrent,
-        timeout_seconds=5,
         force_fault="",
     )
 
@@ -180,3 +181,36 @@ def test_rate_limiter_waits_when_the_minute_is_full():
     asyncio.run(run())
     assert waits == [50]
     assert limiter.used_today == 3
+
+
+def test_smart_timeout_is_retried_only_once():
+    client, fake, _ = make_client([LLMTimeout("slow"), LLMTimeout("slow again"), {"caption": "never used"}])
+    with pytest.raises(LLMTimeout):
+        call(client, tier="smart")
+    assert len(fake.calls) == 2
+
+
+def test_fast_timeout_is_retried_like_other_transient_errors():
+    client, fake, _ = make_client([LLMTimeout("slow"), LLMTimeout("slow"), {"caption": "ok"}])
+    assert call(client, tier="fast").caption == "ok"
+    assert len(fake.calls) == 3
+
+
+def test_smart_rate_limit_still_gets_full_retries():
+    client, fake, _ = make_client([TransientError("429")] * 3 + [{"caption": "ok"}])
+    assert call(client, tier="smart").caption == "ok"
+    assert len(fake.calls) == 4
+
+
+def test_each_tier_uses_its_own_timeout():
+    seen = []
+
+    class TimeoutSpy(FakeLLM):
+        async def generate(self, model, system, user, json_schema, timeout):
+            seen.append((model, timeout))
+            return await super().generate(model, system, user, json_schema, timeout)
+
+    client = LLMClient(make_settings(), TimeoutSpy([{"caption": "a"}, {"caption": "b"}]))
+    asyncio.run(client.call_json("r", "smart", "s", "u", Answer))
+    asyncio.run(client.call_json("r", "fast", "s", "u", Answer))
+    assert seen == [("smart-model", 300), ("fast-model", 120)]

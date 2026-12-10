@@ -36,6 +36,8 @@ class TierLimits:
     rpd: int
     price_input_per_m: float | None
     price_output_per_m: float | None
+    timeout_seconds: int = 120
+    max_timeout_retries: int = 3
 
 
 @dataclass(frozen=True)
@@ -47,7 +49,6 @@ class Settings:
     reader_tier: Tier
     lawyer_tier: Tier
     max_concurrent_calls: int
-    timeout_seconds: int
     force_fault: str
 
     @property
@@ -70,6 +71,8 @@ class Settings:
                 rpd=_int("RPD_SMART", 20),
                 price_input_per_m=_price("PRICE_SMART_INPUT_PER_M"),
                 price_output_per_m=_price("PRICE_SMART_OUTPUT_PER_M"),
+                timeout_seconds=_int("TIMEOUT_SMART", 300),
+                max_timeout_retries=1,
             ),
             fast=TierLimits(
                 model=os.getenv("MODEL_FAST", "").strip(),
@@ -77,10 +80,11 @@ class Settings:
                 rpd=_int("RPD_FAST", 500),
                 price_input_per_m=_price("PRICE_FAST_INPUT_PER_M"),
                 price_output_per_m=_price("PRICE_FAST_OUTPUT_PER_M"),
+                timeout_seconds=_int("TIMEOUT_FAST", 120),
+                max_timeout_retries=3,
             ),
             reader_tier=_tier("MODEL_READER", "smart"),
             lawyer_tier=_tier("MODEL_LAWYERS", "fast"),
             max_concurrent_calls=_int("MAX_CONCURRENT_CALLS", 3),
-            timeout_seconds=_int("LLM_TIMEOUT_SECONDS", 120),
             force_fault=os.getenv("FORCE_FAULT", "").strip(),
         )
