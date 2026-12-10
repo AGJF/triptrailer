@@ -30,7 +30,7 @@ Generic summaries don't help, because they only turn long text into shorter text
 
 | Outcome | Meaning |
 |---|---|
-| ✓ Covered | The policy pays the full estimated cost |
+| ✓ Covered | The policy pays everything except your excess |
 | ◐ Partly covered | The policy pays some; you pay the rest (limit, excess or time blocks) |
 | ✗ Not covered | The policy pays nothing |
 | ? Depends on you | The answer hinges on something you do, e.g. skiing on marked trails |

@@ -9,7 +9,8 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 
 ## Architecture
 - `backend/`: Python 3.13, FastAPI. `frontend/`: React + TypeScript (Vite), Tailwind CSS, Framer Motion.
-- Pipeline: [Reader ∥ Trip parser] → Scriptwriter → for each scenario in parallel [Advocate ∥ Insurer's lawyer] → Verifier (pure code) → Director.
+- On upload, a Plan detector (MODEL_FAST, first pages only) lists the plan names in the benefit tables; the user picks one while writing the trip. "Not sure" uses the lowest plan with `plan_assumed: true`.
+- Pipeline: [Reader (chosen plan's amounts only) ∥ Trip parser] → Scriptwriter → for each scenario in parallel [Advocate ∥ Insurer's lawyer] → Verifier (pure code) → Director.
 - Progress is streamed to the frontend over Server-Sent Events (SSE).
 - Every run is recorded to `runs/<run_id>/` (events, result, trace) so it can be replayed without an API key.
 - Agent input/output contracts are Pydantic models in `backend/app/schemas.py`. Never change them without updating the tests.
@@ -25,6 +26,9 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 ## Rules
 - Money is computed in code (`verifier.py`), never trusted from the LLM.
 - Agents may only cite clause ids and quotes from the clause map they were given.
+- Clause ids are the policy's own numbers ("4.2", "Section 16"). If a policy has no numbers, the Reader makes a stable slug from the heading ("travel-delay"), unique within the policy.
+- Optional add-ons: if the Trip parser finds an add-on in the trip text (`add_ons`), lawyers treat it as bought; otherwise an outcome that depends on an add-on is `depends`.
+- Text: `clause.text` keeps the policy wording for display (NFKC only, in `pdf.py`). Quote matching uses `app.text.normalise_for_match` on both sides (quotes, dashes, hyphens, whitespace, case).
 - Send each agent only the clauses it needs (the scenario's clauses plus definitions and general exclusions), not the whole policy.
 - One failing scenario must not stop the run; mark that scene `incomplete` and continue.
 - The Scriptwriter lists scenarios most likely first. More than 6 is not an error: code keeps the first 6 with no extra call. Fewer than 4 fails validation and is re-asked.
@@ -38,7 +42,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 - Lawyer outcome: `covered | partial | not_covered`. Lawyers always pick a side, and may add `depends_on` (a trip detail decides it) and `wording_unclear` (the clause itself is vague).
 - Citation check: `valid | invalid`. Applies to one lawyer's answer before the retry; `invalid` is never a scene outcome.
 - Scene outcome (what the user sees), decided only by the Verifier:
-  - `covered`: the policy pays the full estimated cost.
+  - `covered`: the policy pays everything except your excess.
   - `partial`: the policy pays some; the user pays the rest (limit, excess or time blocks).
   - `not_covered`: the policy pays nothing.
   - `depends`: the lawyers agree, but the answer hinges on a trip detail the user controls.
@@ -64,9 +68,12 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
    5. They agree and either gives `depends_on` → `depends`.
    6. They agree on `not_covered` → `not_covered`.
    7. They agree on `covered` or `partial`, and the code payout decides the label:
-      - payout ≥ estimated cost → `covered`
-      - 0 < payout < estimated cost → `partial`
       - payout is 0 → contradiction: add a verifier note and use `unverified`
+      - otherwise shortfall = estimated cost − payout:
+        - shortfall is 0 → `covered`
+        - shortfall ≤ excess (only the excess is missing) → `covered`, and the money bar says "You pay $X excess"
+        - shortfall > excess → `partial`
+      - Test cases: $1,500 cost, $1,400 payout, $100 excess → `covered`; $1,200 phone, $500 item limit → `partial`; $2,500 bill, $2,000 limit, $100 excess, $1,900 payout → `partial`; 9h delay, $150 cost, $100 payout → `partial`
       - payout can't be computed (no amount in the clause) → keep the lawyers' label and add the note "Amount not stated in policy"
 
 ## Scenes (2D animated trailer)
@@ -93,7 +100,10 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 - `mode: live | replay`: how the run happened (replay = recorded real run).
 - `source: real | seeded`: the policy data (seeded = fictional DemoSure policy).
 - `injected: true | false`: a demo fault was switched on.
-- `FORCE_FAULT=bad_citation` makes the Advocate's first answer cite a non-existent clause and sets `injected: true`. Off by default.
+- `FORCE_FAULT` injects a demo fault and sets `injected: true`. Off by default. Values:
+  - `bad_citation`: the Advocate's first answer cites a non-existent clause; the retry succeeds (detected and recovered).
+  - `bad_citation_twice`: the retry also fails, so the scene becomes `unverified`.
+  - `timeout`: one scenario's lawyer call times out, so that scene becomes `incomplete` and the others still play.
 - With no API key the app still starts and the sample replay works.
 - Comparison mode: two PDFs, scenarios generated once, lawyers + verifier run per policy, split-screen scenes, winner per scenario in the credits.
 
@@ -112,6 +122,8 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 ## Evaluation
 - `eval/ground_truth.yaml` is labelled by the human. Never create, edit or "fix" it.
 - If an eval result is bad, report it. Do not change labels, expected values or the scoring to make it pass.
+- Real policies use "reasonable" often, so vague-wording flags may be common. Report the rate; do not tune prompts just to make it disappear.
+- DemoSure is frozen once `runs/sample/` is recorded; any later edit means re-recording the sample. `test_pdf.py` locks the clause 4.1 page split.
 
 ## Design spec
 - Feel: calm, trustworthy, friendly; a travel app, not a legal tool.
@@ -122,7 +134,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
   - covered #16A34A ✓ "Covered" · partial #7C3AED ◐ "Partly covered" · not covered #DC2626 ✗ "Not covered"
   - depends #2563EB ? "Depends on you" · disputed #D97706 ⚖ "Disputed" · vague #D97706 ≈ "Vague policy"
   - unverified #6B7280 ! "Couldn't verify" · incomplete #6B7280 … "Couldn't finish"
-- Money bar: the estimated cost always shows "est.". When an excess applies, say so plainly ("You pay $100 excess").
+- Money bar: the estimated cost always shows "est.". When an excess applies, say so plainly ("You pay $100 excess"). When the plan was assumed, add "Assumed Lite plan. Check your policy schedule." with the assumed plan's name.
 - Cards: radius 16, one soft shadow, white background.
 - Motion: scenes enter with a 300ms fade + slide; the money bar animates over 600ms; respect `prefers-reduced-motion`.
 - Every estimated number shows "est."; every outcome shows its clause chip.
