@@ -71,6 +71,8 @@ Every time I rejected or corrected AI output is logged, with the commit, in [AI_
 - FastAPI
 - Pydantic
 - PyMuPDF
+- Google Gen AI SDK (google-genai)
+- python-dotenv
 - Uvicorn
 - pytest
 - React

@@ -1,0 +1,182 @@
+import asyncio
+
+import pytest
+from pydantic import BaseModel, Field
+
+from app.llm import (
+    FakeLLM,
+    InvalidOutput,
+    LLMClient,
+    PermanentError,
+    ProviderResponse,
+    QuotaExhausted,
+    RateLimiter,
+    TransientError,
+    TruncatedOutput,
+)
+from app.settings import Settings, TierLimits
+
+
+class Answer(BaseModel):
+    caption: str = Field(max_length=10)
+
+
+def make_settings(prices: bool = True, max_concurrent: int = 3, rpd: int = 500) -> Settings:
+    price_in, price_out = (0.10, 0.40) if prices else (None, None)
+    return Settings(
+        provider="fake",
+        api_key="",
+        smart=TierLimits("smart-model", rpm=1000, rpd=rpd, price_input_per_m=price_in, price_output_per_m=price_out),
+        fast=TierLimits("fast-model", rpm=1000, rpd=rpd, price_input_per_m=price_in, price_output_per_m=price_out),
+        reader_tier="smart",
+        lawyer_tier="fast",
+        max_concurrent_calls=max_concurrent,
+        timeout_seconds=5,
+        force_fault="",
+    )
+
+
+class RecordingSleep:
+    def __init__(self):
+        self.delays: list[float] = []
+
+    async def __call__(self, seconds: float) -> None:
+        self.delays.append(seconds)
+
+
+def make_client(script, **settings_kwargs) -> tuple[LLMClient, FakeLLM, RecordingSleep]:
+    fake = FakeLLM(script)
+    sleep = RecordingSleep()
+    return LLMClient(make_settings(**settings_kwargs), fake, sleep=sleep), fake, sleep
+
+
+def call(client: LLMClient, role: str = "director", tier: str = "fast"):
+    return asyncio.run(client.call_json(role, tier, "system", "user prompt", Answer))
+
+
+def test_valid_answer_is_parsed_and_traced():
+    client, fake, _ = make_client([{"caption": "Delayed"}])
+    assert call(client).caption == "Delayed"
+    [entry] = client.trace.entries
+    assert (entry.role, entry.model, entry.outcome) == ("director", "fast-model", "ok")
+    assert (entry.input_tokens, entry.output_tokens) == (100, 50)
+    assert fake.calls[0]["model"] == "fast-model"
+
+
+def test_cost_is_estimated_from_prices():
+    client, _, _ = make_client([{"caption": "ok"}])
+    call(client)
+    assert client.trace.entries[0].est_cost_usd == pytest.approx((100 * 0.10 + 50 * 0.40) / 1_000_000)
+
+
+def test_cost_is_none_without_prices():
+    client, _, _ = make_client([{"caption": "ok"}], prices=False)
+    call(client)
+    assert client.trace.entries[0].est_cost_usd is None
+    assert client.trace.totals()["est_cost_usd"] is None
+
+
+def test_invalid_json_is_reasked_once_with_the_error():
+    client, fake, _ = make_client([{"caption": "x" * 20}, {"caption": "Short"}])
+    assert call(client).caption == "Short"
+    assert [e.outcome for e in client.trace.entries] == ["invalid", "ok"]
+    reask = fake.calls[1]["user"]
+    assert reask.startswith("user prompt")
+    assert "caption" in reask and "10 characters" in reask
+
+
+def test_not_json_at_all_is_reasked():
+    client, _, _ = make_client(["Sure! Here is the JSON you asked for", {"caption": "ok"}])
+    assert call(client).caption == "ok"
+
+
+def test_invalid_twice_raises():
+    client, fake, _ = make_client([{"caption": "x" * 20}, {"caption": "y" * 20}])
+    with pytest.raises(InvalidOutput):
+        call(client)
+    assert len(fake.calls) == 2
+
+
+def test_transient_errors_retry_with_growing_backoff():
+    client, fake, sleep = make_client([TransientError("429"), TransientError("503"), {"caption": "ok"}])
+    assert call(client).caption == "ok"
+    assert len(fake.calls) == 3
+    assert len(sleep.delays) == 2
+    assert 2 <= sleep.delays[0] < 3
+    assert 4 <= sleep.delays[1] < 5
+    assert [e.outcome for e in client.trace.entries] == ["transient", "transient", "ok"]
+
+
+def test_transient_errors_give_up_after_three_retries():
+    client, fake, _ = make_client([TransientError("429")] * 4)
+    with pytest.raises(TransientError):
+        call(client)
+    assert len(fake.calls) == 4
+
+
+def test_permanent_error_fails_fast():
+    client, fake, sleep = make_client([PermanentError("401 bad key"), {"caption": "never used"}])
+    with pytest.raises(PermanentError):
+        call(client)
+    assert len(fake.calls) == 1
+    assert sleep.delays == []
+
+
+def test_truncated_output_is_not_reasked():
+    truncated = ProviderResponse(text='{"caption": "Del', input_tokens=10, output_tokens=8000, finish_reason="max_tokens")
+    client, fake, _ = make_client([truncated, {"caption": "never used"}])
+    with pytest.raises(TruncatedOutput):
+        call(client)
+    assert len(fake.calls) == 1
+    assert client.trace.entries[0].outcome == "truncated"
+
+
+def test_daily_quota_stops_before_calling_the_provider():
+    client, fake, _ = make_client([{"caption": "one"}, {"caption": "two"}], rpd=1)
+    call(client)
+    with pytest.raises(QuotaExhausted):
+        call(client)
+    assert len(fake.calls) == 1
+    assert client.trace.entries[-1].outcome == "quota"
+
+
+def test_trace_totals_by_role():
+    client, _, _ = make_client([{"caption": "a"}, {"caption": "b"}, {"caption": "c"}])
+    call(client, role="advocate")
+    call(client, role="insurer")
+    call(client, role="advocate")
+    by_role = client.trace.by_role()
+    assert by_role["advocate"]["calls"] == 2
+    assert by_role["insurer"]["input_tokens"] == 100
+
+
+def test_concurrency_is_capped():
+    fake = FakeLLM([{"caption": str(i)} for i in range(8)], delay=0.02)
+    client = LLMClient(make_settings(max_concurrent=3), fake)
+
+    async def run_all():
+        await asyncio.gather(*(client.call_json("advocate", "fast", "s", "u", Answer) for _ in range(8)))
+
+    asyncio.run(run_all())
+    assert fake.max_active == 3
+
+
+def test_rate_limiter_waits_when_the_minute_is_full():
+    now = [0.0]
+    waits: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        waits.append(seconds)
+        now[0] += seconds
+
+    limiter = RateLimiter(rpm=2, rpd=100, clock=lambda: now[0], sleep=fake_sleep)
+
+    async def run():
+        await limiter.acquire()
+        now[0] += 10
+        await limiter.acquire()
+        await limiter.acquire()
+
+    asyncio.run(run())
+    assert waits == [50]
+    assert limiter.used_today == 3
