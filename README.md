@@ -67,6 +67,12 @@ Labels: **REAL** = real users or real policies · **SEEDED** = fictional data I 
 
 Every time I rejected or corrected AI output is logged, with the commit, in [AI_LOG.md](AI_LOG.md).
 
+### Bugs the AI caught in its own code
+
+These were written by Claude Code and found by Claude Code while testing, not by me, so they are not in the AI log:
+- The frontend fallback route served any file on the server, so `/..%2F.env` could return the API key. Found while debugging screenshots; fixed by refusing paths outside the build folder, with a regression test.
+- Reopening an older recorded run crashed the player, because the result file was sent as saved and lacked fields added later. Fixed by loading it through the `RunResult` schema, with a regression test.
+
 ### Tools and libraries
 
 **AI tools**
