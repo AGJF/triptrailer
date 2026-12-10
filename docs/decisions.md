@@ -215,7 +215,7 @@ Key decisions made while building TripTrailer: the options considered, what was 
 
 ## D21. Visual direction: a cinematic trailer, not a calm travel app
 
-- **Date:** 2026-12-11
+- **Date:** 2026-12-10
 - **Options considered:** A. a calm, light travel-app look (the original spec); B. a dark, cinematic "trailer you're about to play" look.
 - **Chosen:** B. The product is literally a trailer of your trip, so the first screen is a 16:9 player with a play button, letterbox bars and trailer cuts; every screen uses the film metaphor (script, cast & location, now filming, premiere, the crew).
 - **Why:** the first look should say what the product is before any words are read ("fewer words, more showing"). Trust comes from the content (exact quotes, PDF-page links, money computed in code), not from a beige palette.
@@ -223,12 +223,52 @@ Key decisions made while building TripTrailer: the options considered, what was 
 
 ## D22. When the smart model is overloaded
 
-- **Date:** 2026-12-11
+- **Date:** 2026-12-10
 - **Found in a live run:** Gemini's smart model returned 503 "high demand" on every retry, and the run ended with a misleading "The AI service is busy. Retrying…".
 - **Options considered:** A. switch to the fast model for that call and label the result; B. fail with a clear, honest message and offer the recorded sample; C. keep retrying for longer.
 - **Chosen:** A + B. After its retries, a smart call switches once to the fast model. The run records which roles switched (`fallbacks`); numbers read by the backup model get the note "Amounts read by the backup model: check them against your policy." and are not cached. If the fast model is also down, the run stops with "Gemini is overloaded right now (not your fault). Try again in a minute, or watch the recorded sample."
 - **Why:** a labelled answer beats no answer, and the trust principle says never hide where an answer came from. C would only make the user wait longer for the same failure.
 - **Cost:** the backup model reads tables less reliably, so a fallback run can show less accurate amounts (labelled, never cached).
+
+## D23. "Not covered on your plan" comes before vague, disputed and depends
+
+- **Date:** 2026-12-10
+- **Found in a spec review** (a second AI flagged it; I checked it and decided the fix): `not_covered_on_plan` was rule 7, after vague, disputed and depends. If one lawyer wrongly said "covered" on a benefit the plan excludes, the scene showed ⚖ Disputed; if they agreed but one added a condition, it showed ❓ Depends on you.
+- **Chosen:** move it to rule 3, right after `incomplete` and `unverified`.
+- **Why:** "Not Covered" in the plan table is a fact from the policy, not an argument, so no argument can outweigh it.
+- **Cost:** none found; it relies on the Reader's `not_covered_on_plan` flag being right, which the numbers pass and its checklist already test.
+
+## D24. Time-based benefits are fixed allowances, not refunds
+
+- **Date:** 2026-12-10
+- **Found in a spec review** (a second AI flagged it; I checked it against the policy wording): the formula capped time-based payouts by the estimated cost (min(blocks × amount, cap, cost − excess)). DemoSure 3.1 ("we will pay $100 for every full 6 hours of delay") and Singlife's delay benefit pay a set amount whatever you spent, so a 13-hour delay with a $120 estimate showed $120 instead of $200.
+- **Chosen:** payout = min(blocks × amount − excess, the cap). The excess still comes off first (D18) if a clause has one; DemoSure's delay benefit has none, so nothing is deducted there. The estimate only decides the wording (covered vs partly covered), and the scene says "Fixed allowance, paid regardless of cost". When the allowance is more than the estimate, the insurer pays the full allowance and you pay $0.
+- **Why:** the payout must follow the policy's words, not the scenario's guess about spending.
+- **Cost:** none for the ground-truth cases; the 9-hour delay still pays $100.
+
+## D25. Autoplay pauses on every scene that asks the user to act
+
+- **Date:** 2026-12-10
+- **Options considered:** A. pause only on Disputed scenes (the original spec); B. pause on Disputed, Vague and Depends.
+- **Chosen:** B. Disputed and Vague scenes ask the user to send a question to the insurer; Depends asks them a question about their own trip.
+- **Why:** if autoplay moves on, the most important information in the trailer flashes past. Scenes with a clear answer (covered, partly covered, not covered) only need a glance, so they keep playing.
+- **Cost:** a trailer with many uncertain scenes plays less like a trailer and more like a slideshow.
+
+## D26. Fonts are bundled, not loaded from Google Fonts
+
+- **Date:** 2026-12-10
+- **Options considered:** A. Google Fonts link; B. bundle with @fontsource.
+- **Chosen:** B, Latin subset and only the weights used (Inter 400, 400 italic, 600, 700; Bebas Neue 400).
+- **Why:** the app must run with one command on a clean machine. With slow or blocked internet, the trailer would fall back to system fonts and the cinematic design would look broken. It also means no requests to Google from the user's browser.
+- **Cost:** two small dependencies and a slightly larger build.
+
+## D27. Frontend smoke tests with Vitest and Testing Library
+
+- **Date:** 2026-12-10
+- **Options considered:** A. Vitest + Testing Library (render tests); B. Vitest for plain functions only; C. no frontend tests.
+- **Chosen:** A, kept small (about 8 to 10 tests): every outcome renders, unknown kit ids fall back, the money-bar text for each note, and the arrow keys. Animations are switched off in tests. No pixel or screenshot tests.
+- **Why:** "every outcome renders" and "arrow keys work" can only be checked by rendering. A crash on a rare outcome like `incomplete` is the bug you would otherwise find live in the demo.
+- **Cost:** four test-only dev dependencies (vitest, @testing-library/react, @testing-library/dom, jsdom); none ship in the Docker image.
 
 # Not built (and why)
 
@@ -236,6 +276,7 @@ Key decisions made while building TripTrailer: the options considered, what was 
 2. **Formula-based payouts** (e.g. age-based depreciation such as Singlife's and FWD's "(24 - age in months) / 24 x purchase price" for phones). They aren't computed; the app shows the clause and marks the amount as not stated.
 3. **Benefits with different rates by location.** FWD's travel delay pays one rate overseas and another in Singapore (Business: S$50 per 3 hours overseas; S$50 per 3 hours up to S$100 in Singapore). One clause holds one rate, so the Reader stores only the main (overseas) rate.
 4. **Per-item limits that differ by item type** (e.g. FWD: laptop S$1,000, phone S$500, jewellery S$500 in total, other items S$500 each). They aren't computed; the app shows the overall cap and the type-specific limits as text (`limits_note`), so it never shows a confidently wrong payout.
+5. **Comparison mode (two policies side by side).** Deferred to protect the core: the single-policy trailer, evaluation and real-user testing. The same insight is shown by running one trip on two policies; the evaluation includes DemoSure vs Singlife vs FWD answers for the Grab scenario.
 
 # Time log (optional)
 

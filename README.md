@@ -88,6 +88,10 @@ Every time I rejected or corrected AI output is logged, with the commit, in [AI_
 - Motion (formerly Framer Motion)
 - ESLint
 - concurrently
+- Fontsource (Inter, Bebas Neue)
+- Vitest
+- Testing Library (React)
+- jsdom
 
 ## Run it
 
