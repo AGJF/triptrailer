@@ -72,8 +72,8 @@ class Settings:
                 rpd=_int("RPD_SMART", 20),
                 price_input_per_m=_price("PRICE_SMART_INPUT_PER_M"),
                 price_output_per_m=_price("PRICE_SMART_OUTPUT_PER_M"),
-                timeout_seconds=_int("TIMEOUT_SMART", 300),
-                max_timeout_retries=1,
+                timeout_seconds=_int("TIMEOUT_SMART", 420),
+                max_timeout_retries=0,
             ),
             fast=TierLimits(
                 model=os.getenv("MODEL_FAST", "").strip(),

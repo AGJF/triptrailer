@@ -28,7 +28,7 @@ def make_settings(prices: bool = True, max_concurrent: int = 3, rpd: int = 500) 
         provider="fake",
         api_key="",
         smart=TierLimits("smart-model", rpm=1000, rpd=rpd, price_input_per_m=price_in, price_output_per_m=price_out,
-                         timeout_seconds=300, max_timeout_retries=1),
+                         timeout_seconds=420, max_timeout_retries=0),
         fast=TierLimits("fast-model", rpm=1000, rpd=rpd, price_input_per_m=price_in, price_output_per_m=price_out),
         reader_tier="fast",
         reader_numbers_tier="smart",
@@ -184,11 +184,11 @@ def test_rate_limiter_waits_when_the_minute_is_full():
     assert limiter.used_today == 3
 
 
-def test_smart_timeout_is_retried_only_once():
-    client, fake, _ = make_client([LLMTimeout("slow"), LLMTimeout("slow again"), {"caption": "never used"}])
+def test_smart_timeout_is_never_retried():
+    client, fake, _ = make_client([LLMTimeout("slow"), {"caption": "never used"}])
     with pytest.raises(LLMTimeout):
         call(client, tier="smart")
-    assert len(fake.calls) == 2
+    assert len(fake.calls) == 1
 
 
 def test_fast_timeout_is_retried_like_other_transient_errors():
@@ -214,4 +214,4 @@ def test_each_tier_uses_its_own_timeout():
     client = LLMClient(make_settings(), TimeoutSpy([{"caption": "a"}, {"caption": "b"}]))
     asyncio.run(client.call_json("r", "smart", "s", "u", Answer))
     asyncio.run(client.call_json("r", "fast", "s", "u", Answer))
-    assert seen == [("smart-model", 300), ("fast-model", 120)]
+    assert seen == [("smart-model", 420), ("fast-model", 120)]
