@@ -27,6 +27,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 - Agents may only cite clause ids and quotes from the clause map they were given.
 - Send each agent only the clauses it needs (the scenario's clauses plus definitions and general exclusions), not the whole policy.
 - One failing scenario must not stop the run; mark that scene `incomplete` and continue.
+- The Scriptwriter lists scenarios most likely first. More than 6 is not an error: code keeps the first 6 with no extra call. Fewer than 4 fails validation and is re-asked.
 - Write or update tests for the verifier, PDF checks and replay with every change to them.
 - Ask before adding a new dependency.
 - Do not run `git commit` or `git push`. Suggest the commit message; the user commits.

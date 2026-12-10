@@ -68,9 +68,15 @@ def test_scenario_needs_at_least_one_clause():
         make_scenario(clause_ids=[])
 
 
-def test_scenario_list_needs_four_to_six():
+def test_scenario_list_needs_at_least_four():
     with pytest.raises(ValidationError):
-        ScenarioList(scenarios=[make_scenario()])
+        ScenarioList(scenarios=[make_scenario(id=f"s{i}") for i in range(3)])
+
+
+def test_scenario_list_keeps_first_six_in_order():
+    scenarios = [make_scenario(id=f"s{i}") for i in range(8)]
+    kept = ScenarioList(scenarios=scenarios).scenarios
+    assert [s.id for s in kept] == ["s0", "s1", "s2", "s3", "s4", "s5"]
 
 
 def test_valid_verdict_parses():

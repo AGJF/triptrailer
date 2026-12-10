@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 Caption = Annotated[str, Field(min_length=1, max_length=60)]
 Bubble = Annotated[str, Field(min_length=1, max_length=50)]
@@ -73,8 +73,19 @@ class Scenario(BaseModel):
     clause_ids: list[str] = Field(min_length=1)
 
 
+MAX_SCENARIOS = 6
+
+
 class ScenarioList(BaseModel):
-    scenarios: list[Scenario] = Field(min_length=4, max_length=6)
+    scenarios: list[Scenario] = Field(
+        min_length=4,
+        description="Most likely first; anything after the first 6 is dropped",
+    )
+
+    @field_validator("scenarios")
+    @classmethod
+    def keep_most_likely(cls, scenarios: list[Scenario]) -> list[Scenario]:
+        return scenarios[:MAX_SCENARIOS]
 
 
 # Lawyers
