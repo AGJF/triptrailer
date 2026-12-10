@@ -71,6 +71,19 @@ def test_clause_defaults_to_covered_on_plan():
     assert make_clause().not_covered_on_plan is False
 
 
+def test_clause_carries_age_limits():
+    clause = make_clause(max_sgd=500000, age_limits={"adult_under_70": 500000, "adult_70_plus": 100000, "child": 150000})
+    assert clause.age_limits.adult_70_plus == 100000
+    assert make_clause().age_limits is None
+
+
+def test_scenario_records_whose_scene_it_is():
+    assert make_scenario(traveller_age=66).traveller_age == 66
+    assert make_scenario().traveller_age is None
+    with pytest.raises(ValidationError):
+        make_scenario(traveller_age=200)
+
+
 def test_clause_carries_conflict_note():
     clause = make_clause(conflict_note="Summary table: S$600 per article (Plus). Clause text: S$700 for any article.")
     assert "S$700" in clause.conflict_note

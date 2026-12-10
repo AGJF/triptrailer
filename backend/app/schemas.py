@@ -27,6 +27,14 @@ CitationCheck = Literal["valid", "invalid"]
 # Reader
 
 
+class AgeLimits(BaseModel):
+    """Caps that differ by the traveller's age group, for the chosen plan."""
+
+    adult_under_70: Money | None = None
+    adult_70_plus: Money | None = None
+    child: Money | None = None
+
+
 class Clause(BaseModel):
     id: str = Field(min_length=1, description='Clause number as printed, e.g. "4.2(b)"')
     section: str = Field(description='Section heading, e.g. "Travel Delay"')
@@ -49,6 +57,9 @@ class Clause(BaseModel):
     )
     limits_note: str | None = Field(
         default=None, description="Set when per-item limits differ by item type, so no single per-item amount applies"
+    )
+    age_limits: AgeLimits | None = Field(
+        default=None, description="Caps by age group; max_sgd holds the adult-under-70 figure"
     )
     text: str = Field(min_length=1, description="Clause text copied from the policy")
 
@@ -104,6 +115,7 @@ class ClauseNumbers(BaseModel):
         default=None,
         description='Per-item limits that differ by item type, e.g. "Per-item limits vary by item type: laptop/tablet S$1,000 total, phone S$500 total, jewellery S$500 total, other items S$500 each."',
     )
+    age_limits: AgeLimits | None = None
 
 
 class ClauseNumbersList(BaseModel):
@@ -162,6 +174,12 @@ class Scenario(BaseModel):
     event: str = Field(min_length=1, description="One-sentence story beat")
     why_likely: str
     estimated_cost_sgd: Money
+    traveller_age: int | None = Field(
+        default=None,
+        ge=0,
+        le=120,
+        description="Age of the traveller this scenario happens to, from the trip profile; null for whole-group events",
+    )
     duration_hours: float | None = Field(
         default=None,
         ge=0,
