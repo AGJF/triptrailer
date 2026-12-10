@@ -70,6 +70,7 @@ Every time I rejected or corrected AI output is logged, with the commit, in [AI_
 **Open-source projects**
 - FastAPI
 - Pydantic
+- PyMuPDF
 - Uvicorn
 - pytest
 - React
