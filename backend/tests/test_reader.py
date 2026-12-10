@@ -1,31 +1,44 @@
 import asyncio
+import random
+import time
 from pathlib import Path
 
 import pytest
 
 from app.agents import reader
-from app.agents.reader import NotTravelPolicy, cache_key, detect_plans, format_pages, read_policy
-from app.llm import FakeLLM, LLMClient
+from app.agents.reader import (
+    NotTravelPolicy,
+    chunk_pages,
+    detect_plans,
+    format_pages,
+    merge_chunks,
+    read_policy,
+    table_pages_for_numbers,
+    text_cache_key,
+    ungrounded_clause_ids,
+)
+from app.llm import FakeLLM, LLMClient, TransientError
 from app.pdf import Page
+from app.schemas import ClauseText, ClauseTextMap
 from tests.test_llm import make_settings
 
 DEMOSURE = Path(__file__).resolve().parents[2] / "data" / "demo_policy" / "demosure.pdf"
 
-CLAUSE_MAP = {
-    "is_travel_policy": True,
-    "policy_name": "DemoSure",
-    "clauses": [
-        {"id": "2.1", "section": "Medical", "page": 1, "type": "benefit",
-         "text": "We will pay the medical expenses charged by a licensed hospital or doctor overseas",
-         "amount_sgd": 200000, "excess_sgd": 100},
-    ],
-}
-SPLIT_4_1 = {"id": "4.1", "section": "Baggage", "page": 1, "type": "benefit",
-             "text": "We will pay for loss of, theft of or damage to your baggage and personal belongings during the trip, "
-                     "up to $3,000 in total and up to $500 for any one item, pair or set.",
-             "amount_sgd": 500, "max_sgd": 3000}
+T_2_1 = {"id": "2.1", "section": "Medical", "page": 1, "type": "benefit",
+         "text": "We will pay the medical expenses charged by a licensed hospital or doctor overseas"}
+T_2_2 = {"id": "2.2", "section": "Medical", "page": 1, "type": "limit",
+         "text": "You must pay the first $100 of each claim under this section (the excess)."}
+T_4_1 = {"id": "4.1", "section": "Baggage", "page": 1, "type": "benefit",
+         "text": "We will pay for loss of, theft of or damage to your baggage and personal belongings during the trip, "
+                 "up to $3,000 in total and up to $500 for any one item, pair or set."}
 LOOPING = {"id": "1.1", "section": "Definitions", "page": 1, "type": "definition",
            "text": '"You" means the insured person named in the policy schedule' + " schedule" * 200}
+TEXT_MAP = {"policy_name": "DemoSure", "clauses": [T_2_1, T_2_2, T_4_1]}
+NUMBERS = {"clauses": [
+    {"id": "2.1", "max_sgd": 200000, "excess_sgd": 100},
+    {"id": "2.2", "excess_sgd": 100},
+    {"id": "4.1", "amount_sgd": 500, "max_sgd": 3000},
+]}
 
 
 def make_client(script):
@@ -33,59 +46,168 @@ def make_client(script):
     return LLMClient(make_settings(), fake), fake
 
 
+def read(client, tmp_path, plan="", **kwargs):
+    return asyncio.run(read_policy(client, DEMOSURE.read_bytes(), plan, cache_dir=tmp_path, **kwargs))
+
+
+def pages_of(n: int, headings: dict[int, str] | None = None) -> list[Page]:
+    headings = headings or {}
+    return [Page(i, f"{headings.get(i, 'continued text')}\nbody of page {i}") for i in range(1, n + 1)]
+
+
+# Chunking
+
+
 def test_format_pages_adds_markers():
-    text = format_pages([Page(1, "one\n"), Page(2, "two")])
-    assert text == "--- page 1 ---\none\n--- page 2 ---\ntwo"
+    assert format_pages([Page(1, "one\n"), Page(2, "two")]) == "--- page 1 ---\none\n--- page 2 ---\ntwo"
 
 
-def test_reader_sends_plan_and_page_markers_and_sets_plan_in_code(tmp_path):
-    client, fake = make_client([CLAUSE_MAP])
-    clause_map = asyncio.run(read_policy(client, DEMOSURE.read_bytes(), "Plus", plan_assumed=True, cache_dir=tmp_path))
-    user = fake.calls[0]["user"]
-    assert user.startswith("Chosen plan: Plus")
-    assert "--- page 2 ---" in user
-    assert fake.calls[0]["model"] == "smart-model"
+def test_short_policy_is_one_chunk():
+    assert len(chunk_pages(pages_of(15))) == 1
+
+
+def test_chunks_cut_at_section_heading_and_overlap_one_page():
+    pages = pages_of(40, {12: "SECTION 16 • TRAVEL DELAY", 25: "Section 20 Valuables"})
+    chunks = chunk_pages(pages)
+    assert chunks[0][-1].number == 11
+    assert chunks[1][0].number == 11
+    assert chunks[1][-1].number == 24
+    assert chunks[2][0].number == 24
+    assert chunks[-1][-1].number == 40
+
+
+def test_chunks_fall_back_to_fixed_cut_without_headings():
+    chunks = chunk_pages(pages_of(40))
+    assert chunks[0][-1].number == 10
+    assert chunks[1][0].number == 10
+
+
+def test_merge_drops_overlap_duplicates_and_cut_off_clauses():
+    full = ClauseText(id="5.3", section="Passport", page=10, type="benefit", text="we will pay the fees to replace it up to $500")
+    cut = ClauseText(id="5.3", section="Passport", page=10, type="benefit", text="we will pay the fees")
+    other = ClauseText(id="6.1", section="Baggage", page=11, type="benefit", text="we pay for bags")
+    merged = merge_chunks([ClauseTextMap(clauses=[cut]), ClauseTextMap(clauses=[full, other])])
+    assert [c.text for c in merged] == [full.text, other.text]
+
+
+def test_merge_keeps_same_text_in_different_sections_and_makes_ids_unique():
+    a = ClauseText(id="excl-1", section="Section 4", page=3, type="exclusion", text="Anything in the General Exceptions.")
+    b = ClauseText(id="excl-1", section="Section 19", page=30, type="exclusion", text="Anything in the General Exceptions.")
+    merged = merge_chunks([ClauseTextMap(clauses=[a]), ClauseTextMap(clauses=[b])])
+    assert [c.id for c in merged] == ["excl-1", "excl-1-2"]
+
+
+# Grounding
+
+
+def test_grounding_is_fast_on_a_long_policy():
+    rng = random.Random(0)
+    words = ["cover", "claim", "travel", "baggage", "medical", "delay", "policy", "insured", "trip", "excess"]
+    pages = [Page(n, " ".join(rng.choice(words) for _ in range(500))) for n in range(1, 61)]
+    clauses = []
+    for i in range(300):
+        page = pages[i % 60]
+        start = rng.randrange(0, len(page.text) - 400)
+        clauses.append(ClauseText(id=f"c{i}", section="s", page=page.number, type="benefit",
+                                  text=page.text[start:start + 300] + " slightly reworded"))
+    started = time.perf_counter()
+    assert ungrounded_clause_ids(clauses, pages) == []
+    assert time.perf_counter() - started < 5
+
+
+def test_grounding_rejects_text_from_the_wrong_part_of_the_policy():
+    pages = [Page(1, "alpha beta gamma"), Page(2, "delta"), Page(3, "epsilon"), Page(4, "zeta"),
+             Page(5, "the real clause text about lost passports and fees")]
+    clause = ClauseText(id="x", section="s", page=1, type="benefit", text="the real clause text about lost passport and fee")
+    assert ungrounded_clause_ids([clause], pages) == ["x"]
+
+
+# Full read on DemoSure
+
+
+def test_text_pass_then_numbers_pass(tmp_path):
+    client, fake = make_client([TEXT_MAP, NUMBERS])
+    clause_map = read(client, tmp_path, plan="Plus", plan_assumed=True)
+    text_call, numbers_call = fake.calls
+    assert text_call["model"] == "fast-model"
+    assert "Chosen plan" not in text_call["user"]
+    assert "DemoSure (fictional)" not in text_call["user"]
+    assert numbers_call["model"] == "smart-model"
+    assert numbers_call["user"].startswith("Chosen plan: Plus")
+    assert "$500 for any one item" in numbers_call["user"]
+    assert clause_map.get("2.1").excess_sgd == 100
+    assert (clause_map.get("4.1").amount_sgd, clause_map.get("4.1").max_sgd) == (500, 3000)
     assert (clause_map.plan, clause_map.plan_assumed) == ("Plus", True)
 
 
-def test_reader_uses_cache_on_second_read(tmp_path):
-    client, fake = make_client([CLAUSE_MAP])
-    pdf = DEMOSURE.read_bytes()
-    first = asyncio.run(read_policy(client, pdf, "Plus", cache_dir=tmp_path))
-    second = asyncio.run(read_policy(client, pdf, "Plus", cache_dir=tmp_path))
-    assert len(fake.calls) == 1
+def test_second_read_uses_cache(tmp_path):
+    client, fake = make_client([TEXT_MAP, NUMBERS])
+    first = read(client, tmp_path, plan="Plus")
+    second = read(client, tmp_path, plan="Plus")
+    assert len(fake.calls) == 2
     assert first.clauses == second.clauses
 
 
-def test_cache_key_changes_with_plan_model_and_prompt(monkeypatch):
+def test_text_pass_is_shared_between_plans(tmp_path):
+    client, fake = make_client([TEXT_MAP, NUMBERS, NUMBERS])
+    read(client, tmp_path, plan="Plus")
+    read(client, tmp_path, plan="Lite")
+    assert [c["model"] for c in fake.calls] == ["fast-model", "smart-model", "smart-model"]
+
+
+def test_prompt_edit_changes_text_cache_key(monkeypatch):
     pdf = DEMOSURE.read_bytes()
-    base = cache_key(pdf, "Plus", "model-a")
-    assert cache_key(pdf, "Lite", "model-a") != base
-    assert cache_key(pdf, "Plus", "model-b") != base
+    base = text_cache_key(pdf, "fast-model")
     monkeypatch.setattr(reader, "prompt_hash", lambda name: "edited")
-    assert cache_key(pdf, "Plus", "model-a") != base
+    assert text_cache_key(pdf, "fast-model") != base
 
 
-def test_reader_rejects_non_travel_document(tmp_path):
-    client, _ = make_client([{"is_travel_policy": False, "policy_name": None, "clauses": []}])
-    with pytest.raises(NotTravelPolicy):
-        asyncio.run(read_policy(client, DEMOSURE.read_bytes(), "", cache_dir=tmp_path))
-    assert list(tmp_path.iterdir()) == []
+def test_looping_clause_gets_targeted_fix(tmp_path):
+    fixed = {"clauses": [{"id": "1.1", "text": '"You" means the insured person named in the policy schedule.'}]}
+    client, fake = make_client([dict(TEXT_MAP, clauses=[*TEXT_MAP["clauses"], LOOPING]), fixed, NUMBERS])
+    clause_map = read(client, tmp_path)
+    fix_call = fake.calls[1]
+    assert '"id": "1.1"' in fix_call["user"]
+    assert '"id": "2.1"' not in fix_call["user"]
+    assert clause_map.get("1.1").text.startswith('"You" means')
+    assert clause_map.dropped_clause_ids == []
 
 
-def test_reader_reasks_on_duplicate_ids(tmp_path):
-    duplicate = dict(CLAUSE_MAP, clauses=CLAUSE_MAP["clauses"] * 2)
-    client, fake = make_client([duplicate, CLAUSE_MAP])
-    clause_map = asyncio.run(read_policy(client, DEMOSURE.read_bytes(), "Plus", cache_dir=tmp_path))
-    assert len(clause_map.clauses) == 1
-    assert "unique" in fake.calls[1]["user"]
+def test_unfixable_clause_is_dropped_and_never_cached(tmp_path):
+    still_bad = {"clauses": [{"id": "1.1", "text": LOOPING["text"]}]}
+    client, _ = make_client([dict(TEXT_MAP, clauses=[*TEXT_MAP["clauses"], LOOPING]), still_bad, NUMBERS])
+    clause_map = read(client, tmp_path)
+    assert clause_map.get("1.1") is None
+    assert clause_map.dropped_clause_ids == ["1.1"]
+    assert all("schedule schedule" not in f.read_text(encoding="utf-8") for f in tmp_path.iterdir())
+
+
+def test_failed_fix_call_does_not_crash_the_reader(tmp_path):
+    client, _ = make_client([dict(TEXT_MAP, clauses=[*TEXT_MAP["clauses"], LOOPING]), *[TransientError("503")] * 4, NUMBERS])
+    client._sleep = _no_sleep
+    clause_map = read(client, tmp_path)
+    assert clause_map.get("2.1") is not None
+    assert clause_map.dropped_clause_ids == ["1.1"]
+
+
+async def _no_sleep(seconds: float) -> None:
+    return None
+
+
+# Numbers pages and plan detection
+
+
+def test_numbers_pass_gets_summary_pages_and_inline_plan_tables():
+    pages = [Page(1, "Summary table"), Page(2, "We will pay the following amount:\nLite Plus Prestige\nS$200"),
+             Page(3, "Plus only mentioned once"), Page(4, "General text")]
+    chosen = table_pages_for_numbers(pages, ["Lite", "Plus", "Prestige"], [1])
+    assert [p.number for p in chosen] == [1, 2]
 
 
 def test_plan_detector_uses_fast_model_and_first_pages():
-    client, fake = make_client([{"is_travel_policy": True, "plans": ["Lite", "Plus", "Prestige"]}])
-    pages = [Page(n, f"text {n}") for n in range(1, 30)]
-    plans = asyncio.run(detect_plans(client, pages))
-    assert plans.plans == ["Lite", "Plus", "Prestige"]
+    client, fake = make_client([{"is_travel_policy": True, "plans": ["Lite", "Plus", "Prestige"], "table_pages": [4, 5]}])
+    plans = asyncio.run(detect_plans(client, [Page(n, f"text {n}") for n in range(1, 30)]))
+    assert plans.table_pages == [4, 5]
     assert fake.calls[0]["model"] == "fast-model"
     assert "--- page 12 ---" in fake.calls[0]["user"]
     assert "--- page 13 ---" not in fake.calls[0]["user"]
@@ -95,96 +217,3 @@ def test_plan_detector_rejects_non_travel_document():
     client, _ = make_client([{"is_travel_policy": False, "plans": []}])
     with pytest.raises(NotTravelPolicy):
         asyncio.run(detect_plans(client, [Page(1, "a home insurance brochure")]))
-
-
-def test_clause_split_across_pages_is_grounded(tmp_path):
-    client, fake = make_client([dict(CLAUSE_MAP, clauses=[SPLIT_4_1])])
-    clause_map = asyncio.run(read_policy(client, DEMOSURE.read_bytes(), "", cache_dir=tmp_path))
-    assert clause_map.get("4.1") is not None
-    assert "$500 for any one item" in clause_map.get("4.1").text
-    assert clause_map.dropped_clause_ids == []
-    assert "DemoSure (fictional)" not in fake.calls[0]["user"]
-
-
-def test_looping_clause_is_reasked_then_dropped_and_not_cached_as_garbage(tmp_path):
-    looping = dict(CLAUSE_MAP, clauses=CLAUSE_MAP["clauses"] + [LOOPING])
-    client, fake = make_client([looping, looping])
-    clause_map = asyncio.run(read_policy(client, DEMOSURE.read_bytes(), "", cache_dir=tmp_path))
-    assert len(fake.calls) == 2
-    assert "1.1" in fake.calls[1]["user"]
-    assert [c.id for c in clause_map.clauses] == ["2.1"]
-    assert clause_map.dropped_clause_ids == ["1.1"]
-    cached = next(tmp_path.iterdir()).read_text(encoding="utf-8")
-    assert "schedule schedule" not in cached
-
-
-def test_grounding_retry_is_used_when_it_fixes_the_clause(tmp_path):
-    reworded = dict(CLAUSE_MAP, clauses=[dict(SPLIT_4_1, text="We pay up to $500 per item for lost bags.")])
-    client, _ = make_client([reworded, dict(CLAUSE_MAP, clauses=[SPLIT_4_1])])
-    clause_map = asyncio.run(read_policy(client, DEMOSURE.read_bytes(), "", cache_dir=tmp_path))
-    assert clause_map.get("4.1").text.startswith("We will pay for loss of")
-    assert clause_map.dropped_clause_ids == []
-
-
-def test_two_step_numbers_pass_overrides_numbers_and_uses_table_pages(tmp_path):
-    step1 = dict(CLAUSE_MAP, clauses=[SPLIT_4_1])
-    numbers = {"clauses": [{"id": "4.1", "amount_sgd": 600, "max_sgd": 5000, "not_covered_on_plan": False},
-                           {"id": "9.9", "amount_sgd": 1}]}
-    client, fake = make_client([step1, numbers])
-    clause_map = asyncio.run(read_policy(
-        client, DEMOSURE.read_bytes(), "Plus", cache_dir=tmp_path,
-        mode="two_step", numbers_tier="smart", table_pages=[2],
-    ))
-    clause = clause_map.get("4.1")
-    assert (clause.amount_sgd, clause.max_sgd) == (600, 5000)
-    assert clause.text == SPLIT_4_1["text"]
-    assert clause_map.get("9.9") is None
-    numbers_call = fake.calls[1]
-    assert numbers_call["model"] == "smart-model"
-    assert "--- page 2 ---" in numbers_call["user"] and "--- page 1 ---" not in numbers_call["user"]
-    assert '"id": "4.1"' in numbers_call["user"]
-
-
-def test_two_step_reuses_both_caches(tmp_path):
-    step1 = dict(CLAUSE_MAP, clauses=[SPLIT_4_1])
-    numbers = {"clauses": [{"id": "4.1", "amount_sgd": 600}]}
-    client, fake = make_client([step1, numbers])
-    for _ in range(2):
-        asyncio.run(read_policy(client, DEMOSURE.read_bytes(), "Plus", cache_dir=tmp_path, mode="two_step"))
-    assert len(fake.calls) == 2
-
-
-def test_grounding_is_fast_on_a_long_policy():
-    import random
-    import time
-
-    from app.agents.reader import ungrounded_clause_ids
-    from app.schemas import ClauseMap
-
-    rng = random.Random(0)
-    words = ["cover", "claim", "travel", "baggage", "medical", "delay", "policy", "insured", "trip", "excess"]
-    pages = [Page(n, " ".join(rng.choice(words) for _ in range(500))) for n in range(1, 61)]
-    clauses = []
-    for i in range(300):
-        page = pages[i % 60]
-        start = rng.randrange(0, len(page.text) - 400)
-        text = page.text[start:start + 300] + " slightly reworded"
-        clauses.append({"id": f"c{i}", "section": "s", "page": page.number, "type": "benefit", "text": text})
-    clause_map = ClauseMap(is_travel_policy=True, clauses=clauses)
-
-    started = time.perf_counter()
-    bad = ungrounded_clause_ids(clause_map, pages)
-    assert time.perf_counter() - started < 5
-    assert bad == []
-
-
-def test_grounding_rejects_text_from_the_wrong_part_of_the_policy():
-    from app.agents.reader import ungrounded_clause_ids
-    from app.schemas import ClauseMap
-
-    pages = [Page(1, "alpha beta gamma"), Page(2, "delta"), Page(3, "epsilon"), Page(4, "zeta"),
-             Page(5, "the real clause text about lost passports and fees")]
-    clause_map = ClauseMap(is_travel_policy=True, clauses=[
-        {"id": "x", "section": "s", "page": 1, "type": "benefit", "text": "the real clause text about lost passport and fee"},
-    ])
-    assert ungrounded_clause_ids(clause_map, pages) == ["x"]

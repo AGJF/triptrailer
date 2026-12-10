@@ -1,34 +1,60 @@
-"""Reader agent: policy PDF text -> clause map for the chosen plan. Also detects the plan names.
+"""Reader agent: policy PDF -> clause map for the chosen plan, in two passes.
+
+1. Text pass (fast model): the policy is split into ~10-page chunks at section headings, with one
+   page of overlap, and the chunks are read in parallel. Results are merged, de-duplicated and
+   grounded (every clause's text must appear in the policy); failing clauses get one targeted
+   re-ask, and anything still not found is dropped. This pass does not depend on the plan.
+2. Numbers pass (smart model): the summary-table pages plus any page with a plan table inside a
+   clause are read once to fill in the chosen plan's amounts, caps, excesses and "Not Covered" flags.
+
+Both passes are cached under prompt-versioned keys.
 
 CLI (from backend/, venv active):
-    python -m app.agents.reader <pdf>                                  # list plans and table pages
-    python -m app.agents.reader <pdf> --plan Plus                      # one-call Reader
-    python -m app.agents.reader <pdf> --plan Plus --mode two_step      # texts, then a numbers pass
+    python -m app.agents.reader <pdf>               # list plans and table pages
+    python -m app.agents.reader <pdf> --plan Plus   # build (or load) the clause map
 """
 
 import argparse
 import asyncio
 import hashlib
 import json
+import re
 import sys
 import time
+from collections import Counter
 from pathlib import Path
-from typing import Literal
 
 from rapidfuzz import fuzz
 
 from app.llm import LLMClient, LLMError, make_provider
 from app.pdf import Page, PdfError, extract_pages, remove_running_lines
 from app.prompt_loader import load_prompt, prompt_hash
-from app.schemas import ClauseMap, ClauseNumbersList, PolicyPlans
-from app.settings import REPO_ROOT, Settings, Tier
+from app.schemas import (
+    Clause,
+    ClauseMap,
+    ClauseNumbersList,
+    ClauseText,
+    ClauseTextFixes,
+    ClauseTextMap,
+    PolicyPlans,
+)
+from app.settings import REPO_ROOT, Settings
 from app.text import normalise_for_match
 
 CACHE_DIR = REPO_ROOT / "cache" / "clause_maps"
+CHUNKING_VERSION = "1"
 PLAN_DETECTOR_PAGES = 12
+CHUNK_TARGET_PAGES = 10
+CHUNK_SLACK_PAGES = 5
 GROUNDING_MIN_RATIO = 90
 GROUNDING_WINDOW_PAGES = 3
-ReaderMode = Literal["one_call", "two_step"]
+
+SECTION_HEADING = re.compile(
+    r"^\s*(section\s+\d+|general\s+(exceptions|exclusions|conditions)|definitions\b|"
+    r"important\s+information|optional\s+cover|free\s+extensions|what\s+you.re\s+covered\s+for|"
+    r"protecting\s+you|making\s+a\s+claim)",
+    re.IGNORECASE,
+)
 
 
 class NotTravelPolicy(Exception):
@@ -39,14 +65,78 @@ def format_pages(pages: list[Page]) -> str:
     return "\n".join(f"--- page {p.number} ---\n{p.text.strip()}" for p in pages)
 
 
-def cache_key(pdf_bytes: bytes, plan: str, model: str) -> str:
-    pdf = hashlib.sha256(pdf_bytes).hexdigest()[:16]
+def _pdf_hash(pdf_bytes: bytes) -> str:
+    return hashlib.sha256(pdf_bytes).hexdigest()[:16]
+
+
+def text_cache_key(pdf_bytes: bytes, model: str) -> str:
+    return f"{_pdf_hash(pdf_bytes)}_text_{model.replace('/', '_')}_{prompt_hash('reader')}_c{CHUNKING_VERSION}"
+
+
+def numbers_cache_key(pdf_bytes: bytes, text_model: str, plan: str, numbers_model: str) -> str:
     plan_part = hashlib.sha256(plan.encode("utf-8")).hexdigest()[:8]
-    model_part = model.replace("/", "_")
-    return f"{pdf}_{plan_part}_{model_part}_{prompt_hash('reader')}"
+    return (
+        f"{text_cache_key(pdf_bytes, text_model)}_num_{plan_part}_"
+        f"{numbers_model.replace('/', '_')}_{prompt_hash('reader_numbers')}"
+    )
 
 
-def ungrounded_clause_ids(clause_map: ClauseMap, pages: list[Page]) -> list[str]:
+# Chunking
+
+
+def starts_section(page: Page) -> bool:
+    lines = [l for l in page.text.splitlines() if l.strip()][:4]
+    return any(SECTION_HEADING.match(l) for l in lines)
+
+
+def chunk_pages(pages: list[Page], target: int = CHUNK_TARGET_PAGES, slack: int = CHUNK_SLACK_PAGES) -> list[list[Page]]:
+    """Split pages into chunks of about `target` pages, cutting where a new section starts.
+
+    Each chunk after the first repeats the previous chunk's last page, so a clause that crosses the
+    cut appears whole in at least one chunk. Duplicates are removed when the chunks are merged.
+    """
+    if len(pages) <= target + slack:
+        return [pages]
+    chunks = []
+    start = 0
+    while start < len(pages):
+        end = start + target
+        if end + slack >= len(pages):
+            chunks.append(pages[start:])
+            break
+        cut = next((i for i in range(end, end + slack) if starts_section(pages[i])), end)
+        chunks.append(pages[start:cut])
+        start = cut - 1
+    return chunks
+
+
+def merge_chunks(results: list[ClauseTextMap]) -> list[ClauseText]:
+    """Merge chunk results: drop a clause whose text is contained in a longer clause of the same
+    section (the overlap page, or a clause cut off at a chunk's end), then make ids unique."""
+    clauses = [c for result in results for c in result.clauses]
+    norms = [normalise_for_match(c.text) for c in clauses]
+    sections = [normalise_for_match(c.section) for c in clauses]
+    kept: list[int] = []
+    for i in sorted(range(len(clauses)), key=lambda i: -len(norms[i])):
+        if any(sections[i] == sections[k] and norms[i] in norms[k] for k in kept):
+            continue
+        kept.append(i)
+
+    merged = []
+    seen: Counter[str] = Counter()
+    for i in sorted(kept):
+        clause = clauses[i]
+        seen[clause.id] += 1
+        if seen[clause.id] > 1:
+            clause = clause.model_copy(update={"id": f"{clause.id}-{seen[clause.id]}"})
+        merged.append(clause)
+    return merged
+
+
+# Grounding
+
+
+def ungrounded_clause_ids(clauses: list[ClauseText] | list[Clause], pages: list[Page]) -> list[str]:
     """Ids of clauses whose text does not appear in the policy (made up, reworded or looping).
 
     An exact match is searched in the whole policy. A fuzzy match is only searched near the
@@ -56,7 +146,7 @@ def ungrounded_clause_ids(clause_map: ClauseMap, pages: list[Page]) -> list[str]
     page_text = {p.number: normalise_for_match(p.text) for p in pages}
     source = " ".join(page_text[p.number] for p in pages)
     bad = []
-    for clause in clause_map.clauses:
+    for clause in clauses:
         text = normalise_for_match(clause.text)
         if text in source:
             continue
@@ -66,12 +156,19 @@ def ungrounded_clause_ids(clause_map: ClauseMap, pages: list[Page]) -> list[str]
     return bad
 
 
-def _grounding_feedback(user: str, bad_ids: list[str]) -> str:
+def _fix_prompt(bad: list[ClauseText], pages: list[Page]) -> str:
+    wanted = {n for c in bad for n in range(c.page, c.page + GROUNDING_WINDOW_PAGES)}
+    listed = [{"id": c.id, "section": c.section, "page": c.page, "your_text": c.text} for c in bad]
     return (
-        f"{user}\n\n"
-        f"In your previous answer, the text of these clauses was not copied word for word from the policy: "
-        f"{', '.join(bad_ids)}. Return the complete clause map again, copying every clause's text exactly as printed."
+        "In your earlier answer, the text of these clauses was not copied word for word from the policy. "
+        "For each one, find the clause in the pages below and return its exact text. Copy only the clause's "
+        "sentences; leave out table cells. Return only these ids.\n\n"
+        f"Clauses to fix:\n{json.dumps(listed, ensure_ascii=False, indent=1)}\n\n"
+        f"Pages:\n\n{format_pages([p for p in pages if p.number in wanted])}"
     )
+
+
+# Passes
 
 
 async def detect_plans(client: LLMClient, pages: list[Page]) -> PolicyPlans:
@@ -82,98 +179,117 @@ async def detect_plans(client: LLMClient, pages: list[Page]) -> PolicyPlans:
     return plans
 
 
-async def _read_texts(
-    client: LLMClient, pdf_bytes: bytes, pages: list[Page], plan: str, cache_dir: Path | None
-) -> ClauseMap:
-    """Step 1 (and the whole job in one-call mode): clause texts plus the model's own numbers, grounded."""
+async def read_texts(client: LLMClient, pages: list[Page]) -> tuple[str | None, list[ClauseText], list[str]]:
+    """Text pass: parallel chunks, merge, ground, one targeted re-ask, drop what is still not found."""
     tier = client.settings.reader_tier
-    model = client.settings.limits(tier).model
-    cache_file = cache_dir / f"{cache_key(pdf_bytes, plan, model)}.json" if cache_dir else None
-    if cache_file and cache_file.exists():
-        return ClauseMap.model_validate_json(cache_file.read_text(encoding="utf-8"))
+    chunks = chunk_pages(pages)
+    system = load_prompt("reader")
 
-    user = f"Chosen plan: {plan or 'the only plan in this policy'}\n\nPolicy text:\n\n{format_pages(pages)}"
-    clause_map = await client.call_json("reader", tier, load_prompt("reader"), user, ClauseMap)
-    if not clause_map.is_travel_policy:
-        raise NotTravelPolicy()
-    bad = ungrounded_clause_ids(clause_map, pages)
-    if bad:
-        retry = await client.call_json("reader", tier, load_prompt("reader"), _grounding_feedback(user, bad), ClauseMap)
-        if retry.is_travel_policy and len(ungrounded_clause_ids(retry, pages)) < len(bad):
-            clause_map = retry
-        bad = ungrounded_clause_ids(clause_map, pages)
-        clause_map = clause_map.model_copy(update={
-            "clauses": [c for c in clause_map.clauses if c.id not in bad],
-            "dropped_clause_ids": bad,
-        })
-    if cache_file:
-        cache_file.parent.mkdir(parents=True, exist_ok=True)
-        cache_file.write_text(clause_map.model_dump_json(indent=2), encoding="utf-8")
-    return clause_map
+    async def read_chunk(index: int, chunk: list[Page]) -> ClauseTextMap:
+        part = f"Part {index + 1} of {len(chunks)}, pages {chunk[0].number} to {chunk[-1].number}.\n\n" if len(chunks) > 1 else ""
+        return await client.call_json("reader", tier, system, f"{part}Policy text:\n\n{format_pages(chunk)}", ClauseTextMap)
+
+    results = await asyncio.gather(*(read_chunk(i, c) for i, c in enumerate(chunks)))
+    policy_name = next((r.policy_name for r in results if r.policy_name), None)
+    clauses = merge_chunks(list(results))
+
+    bad_ids = ungrounded_clause_ids(clauses, pages)
+    if bad_ids:
+        bad = [c for c in clauses if c.id in bad_ids]
+        try:
+            fixes = await client.call_json("reader_fix", tier, system, _fix_prompt(bad, pages), ClauseTextFixes)
+            fixed_text = {f.id: f.text for f in fixes.clauses}
+            clauses = [c.model_copy(update={"text": fixed_text[c.id]}) if c.id in fixed_text else c for c in clauses]
+        except LLMError:
+            pass
+        bad_ids = ungrounded_clause_ids(clauses, pages)
+        clauses = [c for c in clauses if c.id not in bad_ids]
+    return policy_name, clauses, bad_ids
 
 
-def numbers_prompt(plan: str, pages: list[Page], table_pages: list[int], clause_map: ClauseMap) -> str:
-    wanted = set(table_pages) or {p.number for p in pages[:PLAN_DETECTOR_PAGES]}
-    table_text = format_pages([p for p in pages if p.number in wanted])
-    listed = [
-        {"id": c.id, "section": c.section, "text_start": c.text[:300]}
-        for c in clause_map.clauses
-        if c.type in ("benefit", "limit")
-    ]
+def table_pages_for_numbers(pages: list[Page], plans: list[str], table_pages: list[int]) -> list[Page]:
+    """Summary-table pages plus any page that names at least two plans (a plan table inside a clause)."""
+    wanted = set(table_pages)
+    if len(plans) >= 2:
+        for page in pages:
+            if sum(bool(re.search(rf"\b{re.escape(name)}\b", page.text)) for name in plans) >= 2:
+                wanted.add(page.number)
+    return [p for p in pages if p.number in wanted]
+
+
+def numbers_prompt(plan: str, number_pages: list[Page], clauses: list[Clause]) -> str:
+    listed = [{"id": c.id, "section": c.section, "text": c.text} for c in clauses if c.type in ("benefit", "limit")]
+    pages_text = format_pages(number_pages) if number_pages else "(no separate table pages; the numbers are in the clause texts)"
     return (
         f"Chosen plan: {plan or 'the only plan in this policy'}\n\n"
-        f"Benefit table pages:\n\n{table_text}\n\n"
+        f"Table pages:\n\n{pages_text}\n\n"
         f"Clauses to fill in:\n{json.dumps(listed, ensure_ascii=False, indent=1)}"
     )
 
 
 def apply_numbers(clause_map: ClauseMap, numbers: ClauseNumbersList) -> ClauseMap:
-    """Replace each clause's numbers with the numbers pass's answer; ids it didn't return keep step 1's numbers."""
+    """Copy the numbers pass's answer onto matching clause ids; unknown ids are ignored."""
     by_id = {n.id: n for n in numbers.clauses}
     updated = [
-        clause if clause.id not in by_id else clause.model_copy(update=by_id[clause.id].model_dump(exclude={"id"}))
-        for clause in clause_map.clauses
+        c if c.id not in by_id else c.model_copy(update=by_id[c.id].model_dump(exclude={"id"}))
+        for c in clause_map.clauses
     ]
     return clause_map.model_copy(update={"clauses": updated})
+
+
+def _load(path: Path | None) -> ClauseMap | None:
+    if path and path.exists():
+        return ClauseMap.model_validate_json(path.read_text(encoding="utf-8"))
+    return None
+
+
+def _save(path: Path | None, clause_map: ClauseMap) -> None:
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(clause_map.model_dump_json(indent=2), encoding="utf-8")
 
 
 async def read_policy(
     client: LLMClient,
     pdf_bytes: bytes,
     plan: str,
+    plans: list[str] | None = None,
+    table_pages: list[int] | None = None,
     plan_assumed: bool = False,
     cache_dir: Path | None = CACHE_DIR,
-    mode: ReaderMode = "one_call",
-    numbers_tier: Tier = "smart",
-    table_pages: list[int] | None = None,
 ) -> ClauseMap:
-    """Return the clause map for `plan`.
+    """Return the clause map for `plan`, reusing cached passes where possible."""
+    settings = client.settings
+    text_model = settings.limits(settings.reader_tier).model
+    numbers_model = settings.limits(settings.reader_numbers_tier).model
+    text_file = cache_dir / f"{text_cache_key(pdf_bytes, text_model)}.json" if cache_dir else None
+    numbers_file = cache_dir / f"{numbers_cache_key(pdf_bytes, text_model, plan, numbers_model)}.json" if cache_dir else None
 
-    one_call: a single Reader call extracts texts and numbers.
-    two_step: the Reader extracts texts, then a second call on the benefit-table pages fills in
-    the numbers. Both steps are cached under prompt-versioned keys.
-    """
-    pages = remove_running_lines(extract_pages(pdf_bytes))
-    clause_map = await _read_texts(client, pdf_bytes, pages, plan, cache_dir)
-
-    if mode == "two_step":
-        text_model = client.settings.limits(client.settings.reader_tier).model
-        numbers_model = client.settings.limits(numbers_tier).model.replace("/", "_")
-        key = f"{cache_key(pdf_bytes, plan, text_model)}_num_{numbers_model}_{prompt_hash('reader_numbers')}"
-        cache_file = cache_dir / f"{key}.json" if cache_dir else None
-        if cache_file and cache_file.exists():
-            clause_map = ClauseMap.model_validate_json(cache_file.read_text(encoding="utf-8"))
-        else:
-            numbers = await client.call_json(
-                "reader_numbers", numbers_tier, load_prompt("reader_numbers"),
-                numbers_prompt(plan, pages, table_pages or [], clause_map), ClauseNumbersList,
+    clause_map = _load(numbers_file)
+    if clause_map is None:
+        pages = remove_running_lines(extract_pages(pdf_bytes))
+        text_map = _load(text_file)
+        if text_map is None:
+            policy_name, texts, dropped = await read_texts(client, pages)
+            text_map = ClauseMap(
+                is_travel_policy=True,
+                policy_name=policy_name,
+                clauses=[Clause(**t.model_dump()) for t in texts],
+                dropped_clause_ids=dropped,
             )
-            clause_map = apply_numbers(clause_map, numbers)
-            if cache_file:
-                cache_file.parent.mkdir(parents=True, exist_ok=True)
-                cache_file.write_text(clause_map.model_dump_json(indent=2), encoding="utf-8")
+            _save(text_file, text_map)
+        number_pages = table_pages_for_numbers(pages, plans or [], table_pages or [])
+        numbers = await client.call_json(
+            "reader_numbers", settings.reader_numbers_tier, load_prompt("reader_numbers"),
+            numbers_prompt(plan, number_pages, text_map.clauses), ClauseNumbersList,
+        )
+        clause_map = apply_numbers(text_map, numbers)
+        _save(numbers_file, clause_map)
 
     return clause_map.model_copy(update={"plan": plan or None, "plan_assumed": plan_assumed})
+
+
+# CLI
 
 
 def print_clause_map(clause_map: ClauseMap) -> None:
@@ -188,22 +304,20 @@ def print_clause_map(clause_map: ClauseMap) -> None:
         print(f"dropped (not found in policy): {clause_map.dropped_clause_ids}")
 
 
-async def _cli(pdf_path: Path, plan: str | None, mode: ReaderMode, numbers_tier: Tier, no_cache: bool) -> int:
+async def _cli(pdf_path: Path, plan: str | None, no_cache: bool) -> int:
     settings = Settings.from_env()
     client = LLMClient(settings, make_provider(settings))
     pdf_bytes = pdf_path.read_bytes()
     started = time.perf_counter()
     try:
-        plans = None
-        if plan is None or mode == "two_step":
-            plans = await detect_plans(client, extract_pages(pdf_bytes))
-            print(f"Plans found: {plans.plans or '(single plan)'} | table pages: {plans.table_pages}")
+        detected = await detect_plans(client, extract_pages(pdf_bytes))
+        print(f"Plans found: {detected.plans or '(single plan)'} | table pages: {detected.table_pages}")
         if plan is None:
-            print("Run again with --plan <name> to build the clause map.")
+            print("Run again with --plan <name> to build the clause map (use --plan '' for a single-plan policy).")
             return 0
         clause_map = await read_policy(
-            client, pdf_bytes, plan, cache_dir=None if no_cache else CACHE_DIR,
-            mode=mode, numbers_tier=numbers_tier, table_pages=plans.table_pages if plans else None,
+            client, pdf_bytes, plan, plans=detected.plans, table_pages=detected.table_pages,
+            cache_dir=None if no_cache else CACHE_DIR,
         )
     except (PdfError, NotTravelPolicy, LLMError) as exc:
         print(f"{type(exc).__name__}: {exc.user_message} ({exc})")
@@ -211,7 +325,7 @@ async def _cli(pdf_path: Path, plan: str | None, mode: ReaderMode, numbers_tier:
 
     print_clause_map(clause_map)
     print(f"wall time: {time.perf_counter() - started:.0f}s")
-    print("trace:", json.dumps(client.trace.by_role()) if client.trace.entries else "loaded from cache, no LLM call")
+    print("trace:", json.dumps(client.trace.by_role()))
     return 0
 
 
@@ -219,8 +333,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("pdf", type=Path)
     parser.add_argument("--plan")
-    parser.add_argument("--mode", choices=["one_call", "two_step"], default="one_call")
-    parser.add_argument("--numbers-tier", choices=["smart", "fast"], default="smart")
     parser.add_argument("--no-cache", action="store_true")
     args = parser.parse_args()
-    sys.exit(asyncio.run(_cli(args.pdf, args.plan, args.mode, args.numbers_tier, args.no_cache)))
+    sys.exit(asyncio.run(_cli(args.pdf, args.plan, args.no_cache)))
