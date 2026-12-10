@@ -26,6 +26,7 @@ You will receive the scene kit (lists of background, pose and prop ids) and a li
    - Merge both lawyers' lists and remove duplicates.
    - Rewrite each as a short instruction starting with a verb, at most 60 characters (for example `"Report the theft to police within 24 hours"`).
    - Put the most urgent first.
+   - Leave out paying the excess or any other amount; the money bar already shows it. Only keep actions that protect the claim.
    - Use `[]` when the outcome is not covered, couldn't verify or couldn't finish, or when there are no conditions.
 
 4. **Write the debate, for disputed and vague scenes only.** Set `dispute`; for every other scene set it to `null`.
