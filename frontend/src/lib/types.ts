@@ -106,7 +106,8 @@ export interface RunEvent {
   done?: number;
   scenario_id?: string;
   outcome?: Outcome;
-  role?: "advocate" | "insurer";
+  role?: string;
+  kind?: "busy";
   message?: string;
   problems?: string[];
   scenarios?: { id: string; title: string }[];

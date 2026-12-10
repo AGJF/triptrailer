@@ -266,3 +266,22 @@ def test_trace_by_role_names_the_model_used(tmp_path):
     events, _ = run(tmp_path)
     roles = events[-1]["result"]["trace_by_role"]
     assert roles["advocate"]["models"] and roles["insurer"]["models"]
+
+
+def test_a_busy_model_shows_retrying_then_the_run_carries_on(tmp_path):
+    class BusyOnce(Responder):
+        busy = True
+
+        def __call__(self, system, user):
+            if system.splitlines()[0] == "# Trip parser" and self.busy:
+                self.busy = False
+                raise TransientError("HTTP 503: This model is currently experiencing high demand.")
+            return super().__call__(system, user)
+
+    client = LLMClient(make_settings(), FakeLLM(responder=BusyOnce()), sleep=_no_sleep)
+    events = asyncio.run(_collect(run_pipeline(client, DEMOSURE.read_bytes(), "", "Skiing", cache_dir=tmp_path)))
+    busy = [e for e in events if e["type"] == "retry" and e.get("kind") == "busy" and e["role"] == "trip_parser"]
+    assert len(busy) == 1
+    assert busy[0]["stage"] == "trip_parser"
+    assert busy[0]["message"] == "Gemini is busy right now, retrying…"
+    assert events[-1]["type"] == "done"

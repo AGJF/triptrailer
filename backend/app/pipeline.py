@@ -22,6 +22,10 @@ from app.schemas import ClauseMap, RunLabels, RunResult, Scenario, TripProfile, 
 
 Emit = Callable[..., Awaitable[None]]
 USER_ERRORS = (PdfError, NotTravelPolicy, EmptyTrip, LLMError)
+STAGE_OF_ROLE = {
+    "reader": "reader", "reader_fix": "reader", "reader_numbers": "reader", "trip_parser": "trip_parser",
+    "scriptwriter": "scriptwriter", "advocate": "debates", "insurer": "debates", "director": "director",
+}
 
 
 async def _debate(client: LLMClient, scenario: Scenario, trip: TripProfile, clause_map: ClauseMap, emit: Emit) -> VerifiedScene:
@@ -54,6 +58,10 @@ async def _run(
     plans: list[str] | None, table_pages: list[int] | None, plan_assumed: bool,
     cache_dir: Path | None, labels: RunLabels,
 ) -> RunResult:
+    async def on_busy(role: str, message: str) -> None:
+        await emit("retry", kind="busy", stage=STAGE_OF_ROLE.get(role, "debates"), role=role, message=message)
+
+    client.on_retry = on_busy
     await emit("stage_started", stage="reader")
     await emit("stage_started", stage="trip_parser")
 

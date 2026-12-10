@@ -101,6 +101,10 @@ export function Processing({ source, labels, onDone, onBack, onSample }: Props) 
           setVerified((v) => [...v, { id: event.scenario_id!, outcome: event.outcome! }]);
           break;
         case "retry": {
+          if (event.kind === "busy") {
+            setLog((l) => [...l, { kind: "info", text: `⏳ ${event.message}` }]);
+            break;
+          }
           const stage = event.stage ?? "debates";
           setTakes((t) => ({ ...t, [stage]: (t[stage] ?? 1) + 1 }));
           const reason = event.problems ? ` (${event.problems[0]})` : "";

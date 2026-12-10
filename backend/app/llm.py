@@ -201,6 +201,8 @@ class LLMClient:
         self.provider = provider
         self.trace = Trace()
         self.fallbacks: list[str] = []  # roles that switched to the fast model because the smart one was overloaded
+        # Called as on_retry(role, message) before each transient retry, so the UI can say "Retrying…".
+        self.on_retry: Callable[[str, str], Awaitable[None]] | None = None
         self._sleep = sleep
         self._semaphore = asyncio.Semaphore(settings.max_concurrent_calls)
         self._limiters = limiters
@@ -290,11 +292,22 @@ class LLMClient:
                         raise
                 if retry == MAX_TRANSIENT_RETRIES:
                     raise
+                if self.on_retry is not None:
+                    await self.on_retry(role, retry_message(exc))
                 await self._sleep(BACKOFF_BASE_SECONDS * 2**retry + random.uniform(0, 1))
             except PermanentError as exc:
                 self.trace.add(TraceEntry(role=role, model=limits.model, attempt=retry + 1, outcome="permanent", error=str(exc)))
                 raise
         raise AssertionError("unreachable")
+
+
+def retry_message(exc: TransientError) -> str:
+    """What the user sees while a transient error is retried."""
+    if isinstance(exc, LLMTimeout):
+        return "Gemini is slow to answer, retrying…"
+    if "429" in str(exc):
+        return "Gemini's rate limit was reached, retrying…"
+    return "Gemini is busy right now, retrying…"
 
 
 def _short_errors(exc: ValidationError) -> str:

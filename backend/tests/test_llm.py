@@ -257,3 +257,11 @@ def test_two_clients_in_one_server_share_the_per_minute_limit():
 
     asyncio.run(run())
     assert len(sleeps) == 1
+
+
+def test_retry_messages_say_what_is_happening():
+    from app.llm import LLMTimeout, TransientError, retry_message
+
+    assert retry_message(LLMTimeout("slow")) == "Gemini is slow to answer, retrying…"
+    assert retry_message(TransientError("HTTP 429: quota")) == "Gemini's rate limit was reached, retrying…"
+    assert retry_message(TransientError("HTTP 503: high demand")) == "Gemini is busy right now, retrying…"
