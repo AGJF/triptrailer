@@ -249,3 +249,12 @@ def test_reader_drops_index_definitions(tmp_path):
     clause_map = read(client, tmp_path)
     assert clause_map.get("def-extreme-sport") is None
     assert clause_map.get("2.1") is not None
+
+
+def test_numbers_from_the_backup_model_are_labelled_and_not_cached(tmp_path):
+    client, fake = make_client([TEXT_MAP, *[TransientError("503")] * 4, NUMBERS])
+    client._sleep = _no_sleep
+    clause_map = read(client, tmp_path, plan="Plus")
+    assert clause_map.numbers_fallback is True
+    assert [c["model"] for c in fake.calls][-1] == "fast-model"
+    assert not any("_num_" in f.name for f in tmp_path.iterdir())

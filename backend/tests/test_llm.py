@@ -188,11 +188,23 @@ def test_rate_limiter_waits_when_the_minute_is_full():
     assert limiter.used_today == 3
 
 
-def test_smart_timeout_is_never_retried():
-    client, fake, _ = make_client([LLMTimeout("slow"), {"caption": "never used"}])
-    with pytest.raises(LLMTimeout):
+def test_smart_timeout_is_not_retried_on_smart_but_falls_back_to_fast():
+    client, fake, _ = make_client([LLMTimeout("slow"), {"caption": "backup"}])
+    assert call(client, tier="smart").caption == "backup"
+    assert [c["model"] for c in fake.calls] == ["smart-model", "fast-model"]
+    assert client.fallbacks == ["director"]
+
+
+def test_overloaded_smart_model_falls_back_to_fast_after_its_retries():
+    client, fake, _ = make_client([TransientError("503")] * 4 + [{"caption": "backup"}])
+    assert call(client, tier="smart").caption == "backup"
+    assert [c["model"] for c in fake.calls] == ["smart-model"] * 4 + ["fast-model"]
+
+
+def test_when_the_backup_is_also_down_the_error_surfaces():
+    client, _, _ = make_client([TransientError("503")] * 8)
+    with pytest.raises(TransientError):
         call(client, tier="smart")
-    assert len(fake.calls) == 1
 
 
 def test_fast_timeout_is_retried_like_other_transient_errors():

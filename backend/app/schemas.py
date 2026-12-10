@@ -131,6 +131,9 @@ class ClauseMap(BaseModel):
     dropped_clause_ids: list[str] = Field(
         default_factory=list, description="Clauses removed because their text was not found in the policy"
     )
+    numbers_fallback: bool = Field(
+        default=False, description="True if the backup (fast) model read the numbers because the smart one was overloaded"
+    )
 
     @model_validator(mode="after")
     def ids_are_unique(self) -> "ClauseMap":
@@ -319,6 +322,7 @@ class RunResult(BaseModel):
     trip: TripProfile
     scenes: list[Scene]
     labels: "RunLabels"
+    fallbacks: list[str] = Field(default_factory=list, description="Agents that used the backup model (D22)")
     trace_by_role: dict[str, dict] = Field(default_factory=dict)
     trace_totals: dict = Field(default_factory=dict)
 

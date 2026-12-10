@@ -16,7 +16,7 @@ from app.agents.reader import CACHE_DIR, NotTravelPolicy, read_policy
 from app.agents.scriptwriter import write_scenarios
 from app.agents.trip_parser import EmptyTrip, parse_trip
 from app.agents.verifier import verify_scene
-from app.llm import LLMClient, LLMError
+from app.llm import OVERLOADED_MESSAGE, LLMClient, LLMError, TransientError
 from app.pdf import PdfError
 from app.schemas import ClauseMap, RunLabels, RunResult, Scenario, TripProfile, VerifiedScene
 
@@ -57,6 +57,9 @@ async def _run(
     async def reader():
         clause_map = await read_policy(client, pdf_bytes, plan, plans=plans, table_pages=table_pages,
                                        plan_assumed=plan_assumed, cache_dir=cache_dir)
+        if clause_map.numbers_fallback:
+            await emit("retry", stage="reader", role="reader",
+                       message="Gemini's main model is overloaded, so the backup model read the numbers")
         await emit("stage_done", stage="reader", clauses=len(clause_map.clauses))
         return clause_map
 
@@ -95,7 +98,7 @@ async def _run(
 
     return RunResult(
         policy_name=clause_map.policy_name, plan=clause_map.plan, plan_assumed=clause_map.plan_assumed,
-        trip=trip, scenes=scenes, labels=labels,
+        trip=trip, scenes=scenes, labels=labels, fallbacks=sorted(set(client.fallbacks)),
         trace_by_role=client.trace.by_role(), trace_totals=client.trace.totals(),
     )
 
@@ -124,7 +127,8 @@ async def run_pipeline(
                                 cache_dir, labels)
             await emit("done", result=result.model_dump())
         except USER_ERRORS as exc:
-            await emit("error", error=type(exc).__name__, message=exc.user_message)
+            message = OVERLOADED_MESSAGE if isinstance(exc, TransientError) else exc.user_message
+            await emit("error", error=type(exc).__name__, message=message)
         except Exception as exc:  # noqa: BLE001 - the stream must always end with an event
             await emit("error", error=type(exc).__name__, message="Something went wrong. Please try again.")
         finally:

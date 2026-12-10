@@ -103,6 +103,8 @@ def assemble_scene(vs: VerifiedScene, d: DirectorOutput, clause_map: ClauseMap, 
         dispute = Dispute(**d.dispute.model_dump(), advocate=vs.advocate, insurer=vs.insurer)
     depends_on = next((v.depends_on for v in (vs.advocate, vs.insurer) if v and v.depends_on), None)
     notes = list(vs.verifier_notes)
+    if clause_map.numbers_fallback:
+        notes.append("Amounts read by the backup model: check them against your policy.")
     if clause_map.plan_assumed and clause_map.plan:
         notes.append(f"Assumed {clause_map.plan} plan. Check your policy schedule.")
     return Scene(

@@ -37,6 +37,11 @@ class TransientError(LLMError):
     user_message = "The AI service is busy. Retrying…"
 
 
+OVERLOADED_MESSAGE = (
+    "Gemini is overloaded right now (not your fault). Try again in a minute, or watch the recorded sample."
+)
+
+
 class LLMTimeout(TransientError):
     """The model took longer than the tier's timeout. Retried less than other transient errors."""
 
@@ -194,6 +199,7 @@ class LLMClient:
         self.settings = settings
         self.provider = provider
         self.trace = Trace()
+        self.fallbacks: list[str] = []  # roles that switched to the fast model because the smart one was overloaded
         self._sleep = sleep
         self._semaphore = asyncio.Semaphore(settings.max_concurrent_calls)
         self._limiters = limiters
@@ -206,7 +212,20 @@ class LLMClient:
         return shared_limiter(limits.model, limits.rpm, limits.rpd)
 
     async def call_json(self, role: str, tier: Tier, system: str, user: str, schema: type[T]) -> T:
-        """Return a validated `schema` object, re-asking once if the model's JSON is invalid."""
+        """Return a validated `schema` object, re-asking once if the model's JSON is invalid.
+
+        If the smart model is still overloaded after its retries, the call switches once to the
+        fast model (D22) and the role is recorded in `fallbacks`, so the result can be labelled.
+        """
+        try:
+            return await self._call_json(role, tier, system, user, schema)
+        except TransientError:
+            if tier != "smart":
+                raise
+            self.fallbacks.append(role)
+            return await self._call_json(role, "fast", system, user, schema)
+
+    async def _call_json(self, role: str, tier: Tier, system: str, user: str, schema: type[T]) -> T:
         limits = self.settings.limits(tier)
         json_schema = schema.model_json_schema()
         prompt = user

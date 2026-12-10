@@ -234,3 +234,16 @@ def test_injected_timeout_makes_only_that_scene_incomplete(tmp_path):
     _, scenes = run_with_fault(tmp_path, "timeout")
     assert scenes["s1"]["outcome"] == "incomplete"
     assert scenes["s2"]["outcome"] == "disputed"
+
+
+def test_overload_error_says_what_happened_and_what_to_do(tmp_path):
+    class Overloaded(Responder):
+        def __call__(self, system, user):
+            if system.splitlines()[0] == "# Trip parser":
+                raise TransientError("503 high demand")
+            return super().__call__(system, user)
+
+    client = LLMClient(make_settings(), FakeLLM(responder=Overloaded()), sleep=_no_sleep)
+    events = asyncio.run(_collect(run_pipeline(client, DEMOSURE.read_bytes(), "", "Skiing", cache_dir=tmp_path)))
+    assert events[-1]["type"] == "error"
+    assert "overloaded" in events[-1]["message"] and "Retrying" not in events[-1]["message"]

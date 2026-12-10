@@ -293,7 +293,10 @@ async def read_policy(
             numbers_prompt(plan, number_pages, text_map.clauses), ClauseNumbersList,
         )
         clause_map = apply_numbers(text_map, numbers)
-        _save(numbers_file, clause_map)
+        if "reader_numbers" in client.fallbacks:
+            clause_map = clause_map.model_copy(update={"numbers_fallback": True})
+        else:
+            _save(numbers_file, clause_map)
 
     return clause_map.model_copy(update={"plan": plan or None, "plan_assumed": plan_assumed})
 
