@@ -1,4 +1,4 @@
-import type { RunEvent, RunLabels, Upload } from "./types";
+import type { RunEvent, RunLabels, RunResult, Upload } from "./types";
 
 export class ApiError extends Error {
   code: string;
@@ -29,6 +29,13 @@ export async function uploadPolicy(file: File): Promise<Upload> {
   const form = new FormData();
   form.append("pdf", file);
   const response = await fetch("/api/uploads", { method: "POST", body: form });
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}
+
+/** A finished run's recorded result, to watch it again. */
+export async function getRunResult(runId: string): Promise<RunResult> {
+  const response = await fetch(`/api/runs/${encodeURIComponent(runId)}/result`);
   if (!response.ok) throw await readError(response);
   return response.json();
 }

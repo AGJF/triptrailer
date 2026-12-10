@@ -1,16 +1,17 @@
 import { AnimatePresence } from "motion/react";
 import { useEffect, useState } from "react";
 import { Steps } from "./components/Steps";
-import { Card, Header, Page } from "./components/ui";
-import { getHealth, startRun } from "./lib/api";
-import { OUTCOME_STYLE, money } from "./lib/outcomes";
+import { Header } from "./components/ui";
+import { getHealth, getRunResult, startRun } from "./lib/api";
 import type { RunLabels, RunResult, Upload } from "./lib/types";
 import { Landing } from "./pages/Landing";
+import { Movie } from "./pages/Movie";
 import { Processing } from "./pages/Processing";
 import { Trip } from "./pages/Trip";
 import { UploadPolicy } from "./pages/UploadPolicy";
 
 type Screen =
+  | { name: "loading" }
   | { name: "landing" }
   | { name: "upload" }
   | { name: "trip"; upload: Upload; plan: string; planAssumed: boolean }
@@ -20,13 +21,16 @@ type Screen =
 const SAMPLE_LABELS: RunLabels = { mode: "replay", source: "seeded", injected: false };
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>({ name: "landing" });
+  const [screen, setScreen] = useState<Screen>(() => (devParam("run") ? { name: "loading" } : { name: "landing" }));
   const [health, setHealth] = useState<{ live: boolean | null; sample: boolean | null }>({ live: null, sample: null });
 
   useEffect(() => {
     getHealth()
       .then(setHealth)
       .catch(() => setHealth({ live: false, sample: false }));
+    // Development only: /?run=<id> opens a recorded run straight in the player.
+    const runId = devParam("run");
+    if (runId) getRunResult(runId).then((result) => setScreen({ name: "movie", result })).catch(() => setScreen({ name: "landing" }));
   }, []);
 
   const home = () => setScreen({ name: "landing" });
@@ -75,31 +79,23 @@ export default function App() {
             onSample={watchSample}
           />
         )}
-        {screen.name === "movie" && <ResultSummary key="movie" result={screen.result} />}
+        {screen.name === "movie" && (
+          <Movie key="movie" result={screen.result} startAt={devNumber("scene") - 1} freezeAtBeat={devNumber("beat") || undefined} />
+        )}
       </AnimatePresence>
     </div>
   );
 }
 
-/** Temporary until the movie player is built: one line per scene. */
-function ResultSummary({ result }: { result: RunResult }) {
-  return (
-    <Page>
-      <h1 className="text-xl font-bold">Your trailer is ready</h1>
-      <div className="mt-6 space-y-3">
-        {result.scenes.map((scene) => {
-          const style = OUTCOME_STYLE[scene.outcome];
-          return (
-            <Card key={scene.scenario_id}>
-              <p className="text-sm text-muted">{scene.setting}</p>
-              <p className="text-lg font-semibold">{scene.caption}</p>
-              <p className={`mt-2 text-base font-semibold ${style.text}`}>
-                {style.icon} {scene.label ?? style.label} · insurer pays {money(scene.money.insurer_pays_sgd)}
-              </p>
-            </Card>
-          );
-        })}
-      </div>
-    </Page>
-  );
+/**
+ * Development-only URL parameters for reviewing the player: ?run=<id> opens a recorded run,
+ * &scene=<n> starts at scene n, &beat=<n> freezes the scene after its first n beats.
+ */
+function devParam(name: string): string | null {
+  return import.meta.env.DEV ? new URLSearchParams(window.location.search).get(name) : null;
+}
+
+function devNumber(name: string): number {
+  const n = Number(devParam(name));
+  return Number.isInteger(n) && n > 0 ? n : 0;
 }
