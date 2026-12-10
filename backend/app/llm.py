@@ -338,8 +338,17 @@ class FakeLLM:
     a successful answer, a ProviderResponse is returned as is, and an Exception is raised.
     """
 
-    def __init__(self, script: list[Scripted], tokens: tuple[int, int] = (100, 50), delay: float = 0.0):
-        self.script = list(script)
+    def __init__(
+        self,
+        script: list[Scripted] | None = None,
+        tokens: tuple[int, int] = (100, 50),
+        delay: float = 0.0,
+        responder: Callable[[str, str], Scripted] | None = None,
+    ):
+        """`script` answers calls in order; `responder(system, user)` answers by content instead,
+        which keeps tests stable when agents run in parallel."""
+        self.script = list(script or [])
+        self.responder = responder
         self.calls: list[dict] = []
         self.tokens = tokens
         self.delay = delay
@@ -355,9 +364,12 @@ class FakeLLM:
         try:
             if self.delay:
                 await asyncio.sleep(self.delay)
-            if not self.script:
+            if self.responder is not None:
+                item = self.responder(system, user)
+            elif self.script:
+                item = self.script.pop(0)
+            else:
                 raise AssertionError("FakeLLM script ran out of responses")
-            item = self.script.pop(0)
             if isinstance(item, Exception):
                 raise item
             if isinstance(item, ProviderResponse):

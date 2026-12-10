@@ -198,6 +198,7 @@ def test_invalid_is_not_a_scene_outcome():
 def test_director_caption_limited_to_60_chars():
     with pytest.raises(ValidationError):
         DirectorOutput(
+            scenario_id="s1",
             background_id="city",
             pose="standing",
             setting="Day 1 · Tokyo",
@@ -207,6 +208,7 @@ def test_director_caption_limited_to_60_chars():
 
 def test_director_accepts_unknown_kit_ids():
     output = DirectorOutput(
+        scenario_id="s1",
         background_id="volcano",
         pose="surfing",
         setting="Day 1 · Tokyo",

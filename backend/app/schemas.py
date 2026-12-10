@@ -148,13 +148,14 @@ class ClauseMap(BaseModel):
 
 
 class Traveller(BaseModel):
-    age: int = Field(ge=0, le=120)
-    conditions: list[str] = Field(default_factory=list, description="Pre-existing medical conditions")
+    relation: str = Field(default="traveller", description='"self", "mother", "spouse", "child", ...')
+    age: int | None = Field(default=None, ge=0, le=120, description="null when the traveller did not say")
+    conditions: list[str] = Field(default_factory=list, description="Health conditions the traveller stated")
 
 
 class TripProfile(BaseModel):
     destination: str = Field(min_length=1)
-    duration_days: int = Field(ge=1, le=365)
+    duration_days: int | None = Field(default=None, ge=1, le=365)
     travellers: list[Traveller] = Field(min_length=1)
     activities: list[str] = Field(default_factory=list)
     add_ons: list[str] = Field(
@@ -256,6 +257,7 @@ class DirectorDispute(BaseModel):
 
 
 class DirectorOutput(BaseModel):
+    scenario_id: str
     background_id: str = Field(description="Scene kit background id; unknown ids fall back")
     pose: str = Field(description="Traveller pose id; unknown ids fall back")
     props: list[str] = Field(default_factory=list, max_length=3)
@@ -263,6 +265,10 @@ class DirectorOutput(BaseModel):
     caption: Caption
     do_now: list[DoNowStep] = Field(default_factory=list, max_length=4)
     dispute: DirectorDispute | None = None
+
+
+class DirectorScenes(BaseModel):
+    scenes: list[DirectorOutput]
 
 
 # Frontend scene (assembled in code from VerifiedScene + DirectorOutput)
@@ -280,21 +286,48 @@ class Dispute(DirectorDispute):
     insurer: Verdict
 
 
+class ClauseRef(BaseModel):
+    """A cited clause as the "Read more" drawer shows it: full text and PDF page."""
+
+    id: str
+    section: str
+    page: int
+    text: str
+    quote: str
+
+
 class Scene(BaseModel):
     scenario_id: str
     outcome: SceneOutcome
+    label: str | None = None
     background_id: str
     pose: str
     props: list[str]
     setting: Caption
     caption: Caption
     money: MoneyMeter
-    clauses: list[Citation]
+    clauses: list[ClauseRef]
     do_now: list[DoNowStep]
+    depends_on: str | None = None
+    notes: list[str] = Field(default_factory=list)
     dispute: Dispute | None = None
+
+
+class RunResult(BaseModel):
+    policy_name: str | None
+    plan: str | None
+    plan_assumed: bool = False
+    trip: TripProfile
+    scenes: list[Scene]
+    labels: "RunLabels"
+    trace_by_role: dict[str, dict] = Field(default_factory=dict)
+    trace_totals: dict = Field(default_factory=dict)
 
 
 class RunLabels(BaseModel):
     mode: Literal["live", "replay"]
     source: Literal["real", "seeded"]
     injected: bool = False
+
+
+RunResult.model_rebuild()
