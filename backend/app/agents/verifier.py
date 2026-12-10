@@ -70,6 +70,8 @@ def compute_payout(clause: Clause, scenario: Scenario, notes: list[str]) -> floa
     """What the insurer pays, or None when the policy's numbers can't give an honest figure.
 
     The excess comes off first, then the caps apply to what the insurer pays (D18).
+    Time-based benefits are fixed cash allowances, so the cost estimate does not cap them; an
+    excess, if the clause has one, still comes off first (D24).
     """
     cost = scenario.estimated_cost_sgd
     excess = clause.excess_sgd or 0
@@ -80,7 +82,8 @@ def compute_payout(clause: Clause, scenario: Scenario, notes: list[str]) -> floa
             notes.append("Depends on delay length.")
             return None
         blocks = math.floor(scenario.duration_hours / clause.per_hours)
-        limits = [blocks * clause.amount_sgd, cost - excess]
+        notes.append(f"Fixed allowance: ${clause.amount_sgd:,.0f} per full {clause.per_hours:g} hours, paid regardless of cost.")
+        limits = [blocks * clause.amount_sgd - excess]
     else:
         if clause.amount_sgd is None and cap is None:
             notes.append("Amount not stated in policy.")

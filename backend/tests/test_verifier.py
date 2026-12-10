@@ -257,6 +257,32 @@ def test_fwd_business_9_hour_delay_pays_three_blocks():
     assert (scene.outcome, scene.payout_sgd, scene.you_pay_sgd) == ("partial", 150, 50)
 
 
+def test_time_based_allowance_is_not_capped_by_the_cost_estimate():
+    # DemoSure 3.1 pays a fixed $100 per full 6 hours, whatever was spent.
+    cites = [("3.1", "we will pay $100 for every full 6 hours of delay")]
+    adv, ins = both("covered", cites, payout=200)
+    scene = verify_scene(scenario(120, hours=13, clause_ids=["3.1"]), adv, ins, DEMOSURE)
+    assert (scene.outcome, scene.payout_sgd, scene.you_pay_sgd) == ("covered", 200, 0)
+    assert any("paid regardless of cost" in n for n in scene.verifier_notes)
+
+
+def test_time_based_allowance_takes_off_an_excess_first():
+    # Synthetic: no real policy here has an excess on a delay benefit, but D18 says excess first.
+    delay = DEMOSURE.clauses[1].model_copy(update={"excess_sgd": 50})
+    policy = DEMOSURE.model_copy(update={"clauses": [delay]})
+    cites = [("3.1", "we will pay $100 for every full 6 hours of delay")]
+    adv, ins = both("partial", cites, payout=150)
+    scene = verify_scene(scenario(300, hours=13, clause_ids=["3.1"]), adv, ins, policy)
+    assert scene.payout_sgd == 150
+
+
+def test_time_based_allowance_still_stops_at_the_cap():
+    cites = [("3.1", "we will pay $100 for every full 6 hours of delay")]
+    adv, ins = both("covered", cites, payout=1000)
+    scene = verify_scene(scenario(2000, hours=80, clause_ids=["3.1"]), adv, ins, DEMOSURE)
+    assert scene.payout_sgd == 1000
+
+
 def test_time_based_without_hours_has_no_payout():
     cites = [("3.1", "we will pay $100 for every full 6 hours of delay")]
     adv, ins = both("partial", cites)
