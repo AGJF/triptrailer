@@ -28,7 +28,7 @@ async def _debate(client: LLMClient, scenario: Scenario, trip: TripProfile, clau
     fixes: list[str] = []
 
     async def on_retry(role, problems):
-        fixes.extend(f"{role}: {p}" for p in problems)
+        fixes.extend(problems)
         await emit("retry", stage="debates", scenario_id=scenario.id, role=role,
                    message=f"Verifier rejected the {role}'s citation; asking again", problems=problems)
 
