@@ -67,6 +67,21 @@ def test_trip_profile_add_ons_default_empty():
     assert trip.add_ons == []
 
 
+def test_clause_defaults_to_covered_on_plan():
+    assert make_clause().not_covered_on_plan is False
+
+
+def test_clause_map_rejects_duplicate_ids():
+    with pytest.raises(ValidationError, match="4.2"):
+        ClauseMap(is_travel_policy=True, clauses=[make_clause(), make_clause()])
+
+
+def test_clause_map_finds_clause_by_id():
+    clause_map = ClauseMap(is_travel_policy=True, clauses=[make_clause(), make_clause(id="4.3")])
+    assert clause_map.get("4.3").id == "4.3"
+    assert clause_map.get("9.9") is None
+
+
 def test_valid_clause_parses():
     assert make_clause().id == "4.2"
 

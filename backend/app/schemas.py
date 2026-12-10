@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Caption = Annotated[str, Field(min_length=1, max_length=60)]
 Bubble = Annotated[str, Field(min_length=1, max_length=50)]
@@ -41,6 +41,9 @@ class Clause(BaseModel):
     )
     max_sgd: Money | None = Field(default=None, description="Cap on the total paid under this clause")
     excess_sgd: Money | None = Field(default=None, description="Amount the policyholder pays first")
+    not_covered_on_plan: bool = Field(
+        default=False, description='True if the policy says "Not Covered" for this benefit under the chosen plan'
+    )
     text: str = Field(min_length=1, description="Clause text copied from the policy")
 
 
@@ -49,6 +52,24 @@ class PolicyPlans(BaseModel):
 
     is_travel_policy: bool
     plans: list[str] = Field(default_factory=list, description='e.g. ["Lite", "Plus", "Prestige"]')
+    table_pages: list[int] = Field(
+        default_factory=list, description="Pages holding the benefit or summary table with per-plan amounts"
+    )
+
+
+class ClauseNumbers(BaseModel):
+    """The numbers for one clause, filled in by the Reader's second (numbers) pass."""
+
+    id: str
+    amount_sgd: Money | None = None
+    per_hours: int | None = Field(default=None, ge=1)
+    max_sgd: Money | None = None
+    excess_sgd: Money | None = None
+    not_covered_on_plan: bool = False
+
+
+class ClauseNumbersList(BaseModel):
+    clauses: list[ClauseNumbers]
 
 
 class ClauseMap(BaseModel):
@@ -57,6 +78,20 @@ class ClauseMap(BaseModel):
     plan: str | None = Field(default=None, description="Plan whose amounts were extracted")
     plan_assumed: bool = Field(default=False, description="True if the user chose 'Not sure'")
     clauses: list[Clause]
+    dropped_clause_ids: list[str] = Field(
+        default_factory=list, description="Clauses removed because their text was not found in the policy"
+    )
+
+    @model_validator(mode="after")
+    def ids_are_unique(self) -> "ClauseMap":
+        seen: set[str] = set()
+        duplicates = {c.id for c in self.clauses if c.id in seen or seen.add(c.id)}
+        if duplicates:
+            raise ValueError(f"clause ids must be unique; repeated: {sorted(duplicates)}")
+        return self
+
+    def get(self, clause_id: str) -> Clause | None:
+        return next((c for c in self.clauses if c.id == clause_id), None)
 
 
 # Trip parser
