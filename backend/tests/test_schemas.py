@@ -215,3 +215,17 @@ def test_director_accepts_unknown_kit_ids():
         caption="Flight delayed",
     )
     assert output.background_id == "volcano"
+
+
+
+def test_a_scene_recorded_before_citation_fixes_and_unverified_reason_still_loads():
+    from app.schemas import Scene
+
+    old = {
+        "scenario_id": "s1", "outcome": "covered", "background_id": "city", "pose": "standing", "props": [],
+        "setting": "Day 3 · Niseko", "caption": "You hurt your knee skiing",
+        "money": {"estimated_cost_sgd": 800, "insurer_pays_sgd": 700, "you_pay_sgd": 100, "excess_sgd": 100},
+        "clauses": [], "do_now": [], "notes": ["You pay $100 excess."],
+    }
+    scene = Scene.model_validate(old)
+    assert scene.citation_fixes == [] and scene.unverified_reason is None

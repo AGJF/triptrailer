@@ -114,7 +114,7 @@ def test_missing_lawyer_answer_is_incomplete():
 def test_invalid_citation_after_retry_is_unverified():
     adv, ins = verdict("advocate", "covered", [("9.9", "made up")]), verdict("insurer", "covered", MEDICAL)
     scene = verify_scene(scenario(1500), adv, ins, DEMOSURE)
-    assert scene.outcome == "unverified"
+    assert (scene.outcome, scene.unverified_reason) == ("unverified", "citation")
     assert any("9.9" in n for n in scene.verifier_notes)
 
 
@@ -240,6 +240,7 @@ def test_phone_per_item_limit_is_partial():
     adv, ins = both("partial", cites, payout=500)
     scene = verify_scene(scenario(1200, clause_ids=["4.1"]), adv, ins, DEMOSURE)
     assert (scene.outcome, scene.payout_sgd, scene.you_pay_sgd) == ("partial", 500, 700)
+    assert "Pays up to $500 for any one item." in scene.verifier_notes
 
 
 def test_limit_and_excess_together_applies_excess_first():
@@ -249,6 +250,7 @@ def test_limit_and_excess_together_applies_excess_first():
     adv, ins = both("partial", cites, payout=2000)
     scene = verify_scene(scenario(2500, clause_ids=["9.1"]), adv, ins, DEMOSURE)
     assert (scene.outcome, scene.payout_sgd, scene.you_pay_sgd) == ("partial", 2000, 500)
+    assert "Pays up to the policy limit of $2,000." in scene.verifier_notes
 
 
 def test_shortfall_zero_is_covered_without_excess_note():
@@ -297,6 +299,7 @@ def test_time_based_allowance_still_stops_at_the_cap():
     adv, ins = both("covered", cites, payout=1000)
     scene = verify_scene(scenario(2000, hours=80, clause_ids=["3.1"]), adv, ins, DEMOSURE)
     assert scene.payout_sgd == 1000
+    assert "Capped at the policy limit of $1,000." in scene.verifier_notes
 
 
 def test_time_based_without_hours_has_no_payout():
@@ -319,7 +322,7 @@ def test_covered_without_citing_any_benefit_is_unverified():
     cites = [("7.1", "We will not pay any claim arising from a pre-existing condition.")]
     adv, ins = both("covered", cites, payout=1500)
     scene = verify_scene(scenario(1500, clause_ids=["7.1"]), adv, ins, DEMOSURE)
-    assert scene.outcome == "unverified"
+    assert (scene.outcome, scene.unverified_reason) == ("unverified", "no_benefit")
     assert any("benefit" in n for n in scene.verifier_notes)
 
 
@@ -327,7 +330,7 @@ def test_payout_zero_but_lawyers_say_covered_is_unverified():
     cites = [("3.1", "we will pay $100 for every full 6 hours of delay")]
     adv, ins = both("covered", cites, payout=100)
     scene = verify_scene(scenario(80, hours=4, clause_ids=["3.1"]), adv, ins, DEMOSURE)
-    assert scene.outcome == "unverified"
+    assert (scene.outcome, scene.unverified_reason) == ("unverified", "zero_payout")
     assert scene.verifier_notes
 
 
@@ -367,3 +370,9 @@ def test_lawyer_payout_far_from_computed_adds_a_note():
     scene = verify_scene(scenario(1500), adv, ins, DEMOSURE)
     assert scene.payout_sgd == 1400
     assert any("differs" in n for n in scene.verifier_notes)
+
+
+def test_excess_only_shortfall_adds_no_limit_note():
+    adv, ins = both("covered", MEDICAL, payout=1400)
+    scene = verify_scene(scenario(1500), adv, ins, DEMOSURE)
+    assert scene.verifier_notes == ["You pay $100 excess."]

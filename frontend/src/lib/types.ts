@@ -64,6 +64,8 @@ export interface Scene {
   depends_on: string | null;
   notes: string[];
   dispute: Dispute | null;
+  unverified_reason: "citation" | "zero_payout" | "no_benefit" | null;
+  citation_fixes: string[];
 }
 
 export interface RunLabels {
@@ -79,8 +81,18 @@ export interface RunResult {
   trip: { destination: string; duration_days: number | null };
   scenes: Scene[];
   labels: RunLabels;
-  trace_by_role: Record<string, { calls: number; input_tokens: number; output_tokens: number; latency_ms: number }>;
-  trace_totals: { calls: number; input_tokens: number; output_tokens: number; latency_ms: number; est_cost_usd: number | null };
+  fallbacks: string[];
+  cached: string[];
+  trace_by_role: Record<string, TraceTotals & { models: string[] }>;
+  trace_totals: TraceTotals;
+}
+
+export interface TraceTotals {
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  latency_ms: number;
+  est_cost_usd: number | null;
 }
 
 export type Stage = "reader" | "trip_parser" | "scriptwriter" | "debates" | "verifier" | "director";

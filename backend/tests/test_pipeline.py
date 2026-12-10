@@ -222,11 +222,15 @@ def test_injected_bad_citation_is_caught_and_recovered(tmp_path):
     assert (retry["scenario_id"], retry["role"]) == ("s1", "advocate")
     assert "9.9" in retry["problems"][0]
     assert scenes["s1"]["outcome"] == "covered"
+    assert scenes["s1"]["citation_fixes"] and "9.9" in scenes["s1"]["citation_fixes"][0]
+    assert scenes["s2"]["citation_fixes"] == []
 
 
 def test_injected_bad_citation_twice_becomes_unverified(tmp_path):
     _, scenes = run_with_fault(tmp_path, "bad_citation_twice")
     assert scenes["s1"]["outcome"] == "unverified"
+    assert scenes["s1"]["unverified_reason"] == "citation"
+    assert scenes["s1"]["citation_fixes"]
     assert any("9.9" in n for n in scenes["s1"]["notes"])
 
 
@@ -247,3 +251,18 @@ def test_overload_error_says_what_happened_and_what_to_do(tmp_path):
     events = asyncio.run(_collect(run_pipeline(client, DEMOSURE.read_bytes(), "", "Skiing", cache_dir=tmp_path)))
     assert events[-1]["type"] == "error"
     assert "overloaded" in events[-1]["message"] and "Retrying" not in events[-1]["message"]
+
+
+def test_cached_reader_is_reported_so_the_crew_roll_can_say_why_it_made_no_call(tmp_path):
+    first, _ = run(tmp_path)
+    assert first[-1]["result"]["cached"] == []
+    second, _ = run(tmp_path)
+    result = second[-1]["result"]
+    assert result["cached"] == ["reader", "reader_numbers"]
+    assert "reader" not in result["trace_by_role"]
+
+
+def test_trace_by_role_names_the_model_used(tmp_path):
+    events, _ = run(tmp_path)
+    roles = events[-1]["result"]["trace_by_role"]
+    assert roles["advocate"]["models"] and roles["insurer"]["models"]

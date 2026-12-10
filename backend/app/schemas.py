@@ -8,6 +8,7 @@ Caption = Annotated[str, Field(min_length=1, max_length=60)]
 Bubble = Annotated[str, Field(min_length=1, max_length=50)]
 DoNowStep = Annotated[str, Field(min_length=1, max_length=60)]
 Money = Annotated[float, Field(ge=0)]
+UnverifiedReason = Literal["citation", "zero_payout", "no_benefit"]
 
 ClauseType = Literal["benefit", "exclusion", "condition", "limit", "definition"]
 LawyerOutcome = Literal["covered", "partial", "not_covered"]
@@ -248,6 +249,10 @@ class VerifiedScene(BaseModel):
     advocate: Verdict | None = None
     insurer: Verdict | None = None
     verifier_notes: list[str] = Field(default_factory=list)
+    unverified_reason: UnverifiedReason | None = None
+    citation_fixes: list[str] = Field(
+        default_factory=list, description="Citation problems the Verifier caught and sent back to a lawyer"
+    )
 
 
 # Director (LLM writes only words and kit ids)
@@ -313,6 +318,8 @@ class Scene(BaseModel):
     depends_on: str | None = None
     notes: list[str] = Field(default_factory=list)
     dispute: Dispute | None = None
+    unverified_reason: UnverifiedReason | None = None
+    citation_fixes: list[str] = Field(default_factory=list)
 
 
 class RunResult(BaseModel):
@@ -325,6 +332,7 @@ class RunResult(BaseModel):
     fallbacks: list[str] = Field(default_factory=list, description="Agents that used the backup model (D22)")
     trace_by_role: dict[str, dict] = Field(default_factory=dict)
     trace_totals: dict = Field(default_factory=dict)
+    cached: list[str] = Field(default_factory=list, description="Roles whose output came from the cache, so they made no call")
 
 
 class RunLabels(BaseModel):

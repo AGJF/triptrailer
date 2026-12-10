@@ -266,8 +266,14 @@ async def read_policy(
     table_pages: list[int] | None = None,
     plan_assumed: bool = False,
     cache_dir: Path | None = CACHE_DIR,
+    cached: list[str] | None = None,
 ) -> ClauseMap:
-    """Return the clause map for `plan`, reusing cached passes where possible."""
+    """Return the clause map for `plan`, reusing cached passes where possible.
+
+    The roles served from the cache ("reader", "reader_numbers") are added to `cached`, so the
+    run can say why they made no call.
+    """
+    cached = cached if cached is not None else []
     settings = client.settings
     text_model = settings.limits(settings.reader_tier).model
     numbers_model = settings.limits(settings.reader_numbers_tier).model
@@ -275,10 +281,14 @@ async def read_policy(
     numbers_file = cache_dir / f"{numbers_cache_key(pdf_bytes, text_model, plan, numbers_model)}.json" if cache_dir else None
 
     clause_map = _load(numbers_file)
-    if clause_map is None:
+    if clause_map is not None:
+        cached.extend(["reader", "reader_numbers"])
+    else:
         pages = remove_running_lines(extract_pages(pdf_bytes))
         text_map = _load(text_file)
-        if text_map is None:
+        if text_map is not None:
+            cached.append("reader")
+        else:
             policy_name, texts, dropped = await read_texts(client, pages)
             text_map = ClauseMap(
                 is_travel_policy=True,

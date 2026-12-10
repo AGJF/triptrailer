@@ -114,6 +114,7 @@ class Trace:
             "output_tokens": sum(e.output_tokens for e in self.entries),
             "latency_ms": sum(e.latency_ms for e in self.entries),
             "est_cost_usd": round(sum(costs), 6) if costs else None,
+            "models": sorted({e.model for e in self.entries}),
         }
 
     def by_role(self) -> dict[str, dict]:

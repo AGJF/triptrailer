@@ -117,4 +117,5 @@ def assemble_scene(vs: VerifiedScene, d: DirectorOutput, clause_map: ClauseMap, 
         do_now=[] if vs.outcome in ("not_covered", "unverified", "incomplete") else d.do_now,
         depends_on=depends_on if vs.outcome == "depends" else None,
         notes=notes, dispute=dispute,
+        unverified_reason=vs.unverified_reason, citation_fixes=vs.citation_fixes,
     )

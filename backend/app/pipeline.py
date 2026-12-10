@@ -25,7 +25,10 @@ USER_ERRORS = (PdfError, NotTravelPolicy, EmptyTrip, LLMError)
 
 
 async def _debate(client: LLMClient, scenario: Scenario, trip: TripProfile, clause_map: ClauseMap, emit: Emit) -> VerifiedScene:
+    fixes: list[str] = []
+
     async def on_retry(role, problems):
+        fixes.extend(f"{role}: {p}" for p in problems)
         await emit("retry", stage="debates", scenario_id=scenario.id, role=role,
                    message=f"Verifier rejected the {role}'s citation; asking again", problems=problems)
 
@@ -43,7 +46,7 @@ async def _debate(client: LLMClient, scenario: Scenario, trip: TripProfile, clau
     verified = verify_scene(scenario, advocate, insurer, clause_map)
     if verified.outcome == "incomplete" and failures:
         verified = verified.model_copy(update={"verifier_notes": failures})
-    return verified
+    return verified.model_copy(update={"citation_fixes": fixes})
 
 
 async def _run(
@@ -54,9 +57,11 @@ async def _run(
     await emit("stage_started", stage="reader")
     await emit("stage_started", stage="trip_parser")
 
+    cached: list[str] = []
+
     async def reader():
         clause_map = await read_policy(client, pdf_bytes, plan, plans=plans, table_pages=table_pages,
-                                       plan_assumed=plan_assumed, cache_dir=cache_dir)
+                                       plan_assumed=plan_assumed, cache_dir=cache_dir, cached=cached)
         if clause_map.numbers_fallback:
             await emit("retry", stage="reader", role="reader",
                        message="Gemini's main model is overloaded, so the backup model read the numbers")
@@ -99,7 +104,7 @@ async def _run(
     return RunResult(
         policy_name=clause_map.policy_name, plan=clause_map.plan, plan_assumed=clause_map.plan_assumed,
         trip=trip, scenes=scenes, labels=labels, fallbacks=sorted(set(client.fallbacks)),
-        trace_by_role=client.trace.by_role(), trace_totals=client.trace.totals(),
+        trace_by_role=client.trace.by_role(), trace_totals=client.trace.totals(), cached=cached,
     )
 
 

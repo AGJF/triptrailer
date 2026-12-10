@@ -82,18 +82,29 @@ def compute_payout(clause: Clause, scenario: Scenario, notes: list[str]) -> floa
             notes.append("Depends on delay length.")
             return None
         blocks = math.floor(scenario.duration_hours / clause.per_hours)
-        notes.append(f"Fixed allowance: ${clause.amount_sgd:,.0f} per full {clause.per_hours:g} hours, paid regardless of cost.")
-        limits = [blocks * clause.amount_sgd - excess]
+        notes.append(f"Fixed allowance: {blocks} × ${clause.amount_sgd:,.0f} (per full {clause.per_hours:g} hours), "
+                     "paid regardless of cost.")
+        base = blocks * clause.amount_sgd - excess
+        limits = [] if cap is None else [(cap, f"Capped at the policy limit of ${cap:,.0f}.")]
     else:
         if clause.amount_sgd is None and cap is None:
             notes.append("Amount not stated in policy.")
             return None
-        limits = [cost - excess]
+        base = cost - excess
+        limits = []
         if clause.amount_sgd is not None:
-            limits.append(clause.amount_sgd)
-    if cap is not None:
-        limits.append(cap)
-    return max(0.0, min(limits))
+            limits.append((clause.amount_sgd, f"Pays up to ${clause.amount_sgd:,.0f} for any one item."))
+        if cap is not None:
+            limits.append((cap, f"Pays up to the policy limit of ${cap:,.0f}."))
+
+    payout = base
+    binding = None
+    for value, reason in limits:
+        if value < payout:
+            payout, binding = value, reason
+    if binding:
+        notes.append(binding)
+    return max(0.0, payout)
 
 
 def _scene(scenario: Scenario, advocate, insurer, outcome: str, notes: list[str], **money) -> VerifiedScene:
@@ -115,7 +126,7 @@ def verify_scene(
     # 2. A citation is still invalid after the re-ask.
     problems = check_citations(advocate, clause_map) + check_citations(insurer, clause_map)
     if problems:
-        return _scene(scenario, advocate, insurer, "unverified", problems)
+        return _scene(scenario, advocate, insurer, "unverified", problems, unverified_reason="citation")
 
     cited = _cited(advocate, clause_map) + _cited(insurer, clause_map)
     cost = scenario.estimated_cost_sgd
@@ -161,7 +172,7 @@ def verify_scene(
     # 9. Both say covered or partial: the code computes the money and the label.
     if benefit is None:
         notes.append("Both lawyers say it is paid, but neither cites a benefit clause.")
-        return _scene(scenario, advocate, insurer, "unverified", notes)
+        return _scene(scenario, advocate, insurer, "unverified", notes, unverified_reason="no_benefit")
 
     payout = compute_payout(benefit, scenario, notes)
     if payout is None:
@@ -171,7 +182,7 @@ def verify_scene(
     money = {"payout_sgd": payout, "you_pay_sgd": max(0.0, cost - payout), "excess_sgd": benefit.excess_sgd}
     if payout == 0:
         notes.append("The lawyers say it is paid, but the policy's numbers give $0.")
-        return _scene(scenario, advocate, insurer, "unverified", notes, **money)
+        return _scene(scenario, advocate, insurer, "unverified", notes, unverified_reason="zero_payout", **money)
 
     for lawyer in (advocate, insurer):
         claimed = lawyer.claimed_payout_sgd
