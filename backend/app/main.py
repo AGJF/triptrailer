@@ -57,7 +57,15 @@ def create_app(
 
     @app.get("/api/health")
     def health() -> dict:
-        return {"status": "ok", "live": settings.has_api_key, "sample": (sample_dir / "events.jsonl").exists()}
+        return {"status": "ok", "live": settings.has_api_key, "sample": (sample_dir / "events.jsonl").exists(),
+                "sample_pdf_sha256": demosure_hash or None}
+
+    @app.get("/api/sample-policy.pdf")
+    def sample_policy() -> FileResponse:
+        """The fictional DemoSure policy, so a run of it can link to its PDF pages."""
+        if not DEMOSURE_PDF.exists():
+            raise HTTPException(404, {"error": "NoSamplePolicy", "message": "The sample policy is missing."})
+        return FileResponse(DEMOSURE_PDF, media_type="application/pdf")
 
     @app.post("/api/uploads")
     async def upload(pdf: UploadFile = File(...)) -> dict:

@@ -7,6 +7,7 @@ error or done. One failing scenario becomes an "incomplete" scene; the rest of t
 """
 
 import asyncio
+import hashlib
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 
@@ -114,6 +115,7 @@ async def _run(
         policy_name=clause_map.policy_name, plan=clause_map.plan, plan_assumed=clause_map.plan_assumed,
         trip=trip, scenes=scenes, labels=labels, fallbacks=sorted(set(client.fallbacks)),
         trace_by_role=client.trace.by_role(), trace_totals=client.trace.totals(), cached=cached,
+        pdf_sha256=hashlib.sha256(pdf_bytes).hexdigest(),
     )
 
 

@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -117,6 +118,11 @@ def test_full_run_ends_with_done_and_all_scenes(tmp_path):
     assert scenes["s2"]["dispute"]["insurer_question"]
     assert scenes["s3"]["outcome"] == "depends"
     assert scenes["s3"]["depends_on"] == "How much had you drunk?"
+
+
+def test_result_records_the_policy_pdf_hash(tmp_path):
+    events, _ = run(tmp_path)
+    assert events[-1]["result"]["pdf_sha256"] == hashlib.sha256(DEMOSURE.read_bytes()).hexdigest()
 
 
 def test_invalid_citation_emits_retry_and_recovers(tmp_path):

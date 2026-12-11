@@ -383,6 +383,7 @@ class RunResult(BaseModel):
     trace_by_role: dict[str, dict] = Field(default_factory=dict)
     trace_totals: dict = Field(default_factory=dict)
     cached: list[str] = Field(default_factory=list, description="Roles whose output came from the cache, so they made no call")
+    pdf_sha256: str | None = Field(None, description="SHA-256 of the policy PDF, so the player links PDF pages only to the same file (D32)")
 
 
 class RunLabels(BaseModel):
