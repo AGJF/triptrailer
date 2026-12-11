@@ -9,7 +9,8 @@
     "test": "npm run test:api && npm run test:ui",
     "test:api": "cd backend && python -m pytest",
     "test:ui": "npm --prefix frontend test",
-    "lint": "npm --prefix frontend run lint && npm --prefix frontend run typecheck"
+    "lint": "npm --prefix frontend run lint && npm --prefix frontend run typecheck",
+    "eval": "cd backend && python ../eval/agents_compare.py"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
