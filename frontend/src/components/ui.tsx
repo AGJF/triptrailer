@@ -78,6 +78,13 @@ function Badge({ children, tone, title }: { children: ReactNode; tone: string; t
 
 /** The run labels, always visible: how the run happened, what data it used, and any injected fault. */
 export function LabelBadges({ labels }: { labels: RunLabels }) {
+  if (labels.fixture) {
+    return (
+      <div className="flex flex-wrap gap-2" aria-label="Run labels">
+        <Badge tone="bg-notcovered/15 text-notcovered" title="Handmade test scenes, not a recorded or live run">TEST FIXTURE</Badge>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap gap-2" aria-label="Run labels">
       {labels.mode === "live" ? (

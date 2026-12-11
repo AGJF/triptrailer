@@ -28,9 +28,14 @@ export default function App() {
     getHealth()
       .then(setHealth)
       .catch(() => setHealth({ live: false, sample: false }));
-    // Development only: /?run=<id> opens a recorded run straight in the player.
+    // Development only: /?run=<id> opens a recorded run straight in the player; ?run=fixtures plays
+    // one test fixture per outcome.
     const runId = devParam("run");
-    if (runId) getRunResult(runId).then((result) => setScreen({ name: "movie", result })).catch(() => setScreen({ name: "landing" }));
+    const load = runId === "fixtures"
+      ? import("./scenes/fixtures").then((m) =>
+        m.makeResult(Object.entries(m.FIXTURES).map(([name, scene]) => ({ ...scene, scenario_id: name }))))
+      : runId ? getRunResult(runId) : null;
+    load?.then((result) => setScreen({ name: "movie", result })).catch(() => setScreen({ name: "landing" }));
   }, []);
 
   const home = () => setScreen({ name: "landing" });

@@ -1,7 +1,11 @@
-import type { Outcome, Scene } from "../lib/types";
+import { money, OUTCOME_STYLE } from "../lib/outcomes";
+import type { IfYes, Outcome, Scene } from "../lib/types";
 
-/** Outcomes that never show amounts: the lawyers disagree, the wording is unclear, or there is no trustworthy answer. */
-const NO_AMOUNTS: Outcome[] = ["disputed", "vague", "unverified", "incomplete"];
+/**
+ * Outcomes that never show amounts: the lawyers disagree, the wording is unclear, there is no
+ * trustworthy answer, or (depends) the amount belongs to the "If yes" line only.
+ */
+const NO_AMOUNTS: Outcome[] = ["depends", "disputed", "vague", "unverified", "incomplete"];
 
 export interface MoneyBar {
   estimatedCost: number;
@@ -35,4 +39,11 @@ export function moneyView(scene: Scene): MoneyView {
 
   const insurerShare = pays == null || cost <= 0 ? 0 : Math.min(1, pays / cost);
   return { bar: { estimatedCost: cost, insurerPays: pays, youPay, insurerShare }, notes: scene.notes };
+}
+
+/** The Depends scene's "If yes" line: the Verifier's outcome, plus the insurer's payout when it could be computed. */
+export function ifYesText(ifYes: IfYes): string {
+  const style = OUTCOME_STYLE[ifYes.outcome];
+  const pays = ifYes.payout_sgd != null && ifYes.outcome !== "not_covered" ? `, insurer pays ${money(ifYes.payout_sgd)}` : "";
+  return `If yes → ${style.icon} ${style.label}${pays}`;
 }

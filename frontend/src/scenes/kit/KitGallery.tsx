@@ -87,7 +87,8 @@ const SECTIONS: Record<string, () => ReactNode> = {
         <SpeechBubble who="Advocate" text="Daily medication isn't a flare-up." />
         <div className="self-end"><SpeechBubble who="Insurer" text="It's a pre-existing condition." tail="right" /></div>
         <QuestionCard question="Is an emergency from a condition treated daily covered under 2.1?" dependsOn="whether it was stable" />
-        <DependsCard question="Were you skiing on a marked trail?" ifYes="covered" />
+        <DependsCard question="Were you skiing on a marked trail?" ifYes={{ outcome: "partial", payout_sgd: 700, you_pay_sgd: 300 }} />
+        <DependsCard question="Was the phone with you when it was taken?" ifYes={{ outcome: "partial", payout_sgd: null, you_pay_sgd: null }} />
       </div>
     </Section>
   ),

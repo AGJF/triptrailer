@@ -35,6 +35,13 @@ export interface ClauseRef {
   type?: "benefit" | "exclusion" | "condition" | "limit" | "definition" | null;
 }
 
+/** What a Depends scene becomes if the traveller's answer is yes, worked out by the Verifier. */
+export interface IfYes {
+  outcome: "covered" | "partial" | "not_covered";
+  payout_sgd: number | null;
+  you_pay_sgd: number | null;
+}
+
 /** A citation the Verifier rejected and sent back to the lawyer. */
 export interface CitationFix {
   role: "advocate" | "insurer";
@@ -75,12 +82,15 @@ export interface Scene {
   dispute: Dispute | null;
   unverified_reason: "citation" | "zero_payout" | "no_benefit" | null;
   citation_fixes: CitationFix[];
+  if_yes?: IfYes | null;
 }
 
 export interface RunLabels {
   mode: "live" | "replay";
   source: "real" | "seeded";
   injected: boolean;
+  /** Development only: handmade test scenes, not a run of any kind. */
+  fixture?: boolean;
 }
 
 export interface RunResult {

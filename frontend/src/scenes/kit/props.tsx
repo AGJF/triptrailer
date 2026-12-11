@@ -88,7 +88,7 @@ export const Scale = ({ tilt = 0 }: { tilt?: number }) => (
   <g>
     <path d="M0 -50 v96 M-26 46 h52" strokeWidth={6} strokeLinecap="round" className="stroke-gold" />
     <circle cy={-52} r={6} className="fill-gold" />
-    <g transform={`rotate(${tilt * -14} 0 -50)`}>
+    <g transform={`rotate(${tilt * 14} 0 -50)`}>
       <path d="M-56 -50 h112" strokeWidth={6} strokeLinecap="round" className="stroke-gold" />
       <g transform="translate(-56 -50)">
         <path d="M0 0 L-16 34 M0 0 L16 34" strokeWidth={2} className="stroke-gold" />

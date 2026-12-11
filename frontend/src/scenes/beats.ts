@@ -41,12 +41,12 @@ export function beatsFor(scene: Scene): Beat[] {
     case "not_covered":
       return ["background", "traveller_enters", "event", ...fixed, "verdict", "money", "clause_chip", ...doNow];
     case "depends":
-      return ["background", "traveller_enters", "event", ...fixed, "verdict", "depends_question", "money", "clause_chip", ...doNow];
+      return ["background", "traveller_enters", "event", ...fixed, "verdict", "depends_question", "clause_chip", ...doNow];
     case "disputed":
       return ["background", "clause_highlight", "advocate_argues", "insurer_argues", ...fixed, "checker_verifies",
-        "outcome_label", "insurer_question"];
+        "outcome_label", "insurer_question", "clause_chip"];
     case "vague":
-      return ["background", "clause_highlight", "lawyers_shrug", "outcome_label", "insurer_question"];
+      return ["background", "clause_highlight", "lawyers_shrug", "outcome_label", "insurer_question", "clause_chip"];
     case "unverified":
       // Only a fake citation plays the magnifier, and it ends on ✗: the retry failed too.
       return scene.unverified_reason === "citation"

@@ -1,13 +1,14 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Scene } from "../lib/types";
+import type { ClauseRef, Scene } from "../lib/types";
 import { beatsFor, type Beat } from "./beats";
-import { clauseTitle, decidingClause, isDefinition, orderClauses, rejectionText, shortQuote } from "./clauses";
+import { clauseTitle, decidingClause, decidingQuote, isDefinition, orderClauses, rejectionText, shortQuote } from "./clauses";
 import { Background } from "./kit/backgrounds";
-import { ClauseChip, DoNowCallout, VerdictCallout } from "./kit/callouts";
-import { Checker, Traveller, type CheckerState } from "./kit/characters";
+import { ClauseChip, DependsCard, DoNowCallout, QuestionCard, SpeechBubble, VerdictCallout } from "./kit/callouts";
+import { Advocate, Checker, Insurer, Traveller, type CheckerState, type LawyerPose } from "./kit/characters";
 import { GROUND_Y, SCENE_H, SCENE_W } from "./kit/ids";
-import { Prop } from "./kit/props";
+import { Prop, Scale } from "./kit/props";
+import { moneyView } from "./money";
 import { MoneyBar } from "./MoneyBar";
 
 /** How long each beat stays before the next one starts, in milliseconds. */
@@ -43,11 +44,27 @@ export function SceneView({ scene, onFinished, freezeAtBeat }: { scene: Scene; o
     return at !== -1 && at < shownCount;
   };
 
-  const checker: CheckerState | null = !beats.includes("checker_scans") || !shown("checker_scans") ? null
+  const debate = scene.outcome === "disputed" || scene.outcome === "vague";
+  const verified = shown("checker_verifies");
+  const checker: CheckerState | null = verified ? "accept" : !shown("checker_scans") ? null
     : shown("citation_accepted") ? "accept" : shown("citation_rejected") ? "reject" : "scan";
+  const advocateArgues = shown("advocate_argues") && !shown("insurer_argues") && !verified;
+  const insurerArgues = shown("insurer_argues") && !verified;
+  const shrug = shown("lawyers_shrug");
+  const advocatePose: LawyerPose = shrug ? "shrug" : advocateArgues ? "argue" : "standing";
+  const insurerPose: LawyerPose = shrug ? "shrug" : insurerArgues ? "argue" : "standing";
+  const tilt = verified ? 0 : shown("insurer_argues") ? 1 : shown("advocate_argues") ? -1 : 0;
+  const captionShown = shown("event") || shown("clause_highlight");
+  const view = moneyView(scene);
+  const hasMoney = view.bar !== null || view.notes.length > 0;
+  const dispute = scene.dispute;
+  const disputeDependsOn = dispute ? dispute.advocate.depends_on ?? dispute.insurer.depends_on : null;
   const pose = scene.outcome === "covered" && shown("verdict") ? "happy" : scene.pose;
   const clauses = useMemo(() => orderClauses(scene.clauses), [scene.clauses]);
   const reason = decidingClause(scene);
+  const mainClause = clauses.find((c) => !isDefinition(c)) ?? clauses[0];
+  const advocateQuote = dispute ? decidingQuote(dispute.advocate, scene.clauses) : null;
+  const insurerQuote = dispute ? decidingQuote(dispute.insurer, scene.clauses) : null;
   const enter = reduced ? { x: 0 } : { x: -700 };
 
   return (
@@ -70,9 +87,18 @@ export function SceneView({ scene, onFinished, freezeAtBeat }: { scene: Scene; o
                 <g transform={`translate(${820 + i * 170} ${GROUND_Y - 70}) scale(1.3)`}><Prop id={id} /></g>
               </motion.g>
             ))}
+            {debate && (
+              <>
+                <g transform={`translate(330 ${GROUND_Y}) scale(1.3)`}><Advocate pose={advocatePose} /></g>
+                <g transform={`translate(1270 ${GROUND_Y}) scale(1.3)`}><Insurer pose={insurerPose} /></g>
+                {scene.outcome === "disputed" && (
+                  <g transform={`translate(800 ${GROUND_Y - 69}) scale(1.5)`}><Scale tilt={tilt} /></g>
+                )}
+              </>
+            )}
             {checker && (
               <motion.g initial={reduced ? { x: 0 } : { x: 500 }} animate={{ x: 0 }} transition={{ duration: 0.6 }}>
-                <g transform={`translate(1290 ${GROUND_Y}) scale(1.3)`}><Checker state={checker} /></g>
+                <g transform={`translate(${debate ? 1010 : 1290} ${GROUND_Y}) scale(${debate ? 1.1 : 1.3})`}><Checker state={checker} /></g>
               </motion.g>
             )}
           </svg>
@@ -95,19 +121,57 @@ export function SceneView({ scene, onFinished, freezeAtBeat }: { scene: Scene; o
             )}
           </AnimatePresence>
 
-          {checker && <CheckerNote state={checker} rejected={rejectionText(scene.citation_fixes[0])}
+          {scene.outcome === "disputed" && dispute && (
+            <>
+              <Reveal when={shown("advocate_argues")} className="absolute left-4 top-[22%] origin-top-left scale-75 sm:scale-100">
+                <SpeechBubble who="Advocate" text={dispute.advocate_bubble} tail="left"
+                  source={advocateQuote ? clauseTitle(advocateQuote) : undefined} />
+              </Reveal>
+              <Reveal when={shown("insurer_argues")} className="absolute right-4 top-[22%] origin-top-right scale-75 sm:scale-100">
+                <SpeechBubble who="Insurer" text={dispute.insurer_bubble} tail="right"
+                  source={insurerQuote ? clauseTitle(insurerQuote) : undefined} />
+              </Reveal>
+            </>
+          )}
+
+          {checker && <CheckerNote state={checker} rejected={rejectionText(scene.citation_fixes[0])} verified={verified} centred={debate}
             retrying={shown("lawyer_retries") && !shown("citation_accepted")} />}
         </div>
 
-        <motion.p initial={false} animate={{ opacity: shown("event") ? 1 : 0, y: shown("event") ? 0 : 16 }}
-          transition={{ duration: 0.3 }} aria-hidden={!shown("event")}
+        <motion.p initial={false} animate={{ opacity: captionShown ? 1 : 0, y: captionShown ? 0 : 16 }}
+          transition={{ duration: 0.3 }} aria-hidden={!captionShown}
           className="border-t border-line px-4 py-3 text-center font-display text-[28px] leading-tight tracking-wide text-ink sm:text-[40px]">
           {scene.caption}
         </motion.p>
       </div>
 
       <div className="mt-4 space-y-3">
-        <Reveal when={shown("money") || shown("reason")}><MoneyBar scene={scene} /></Reveal>
+        {scene.outcome === "disputed" ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Reveal when={shown("advocate_argues") && !!advocateQuote}>
+              {advocateQuote && <PolicyQuote clause={advocateQuote} who="Advocate relies on" tone="border-primary" />}
+            </Reveal>
+            <Reveal when={shown("insurer_argues") && !!insurerQuote}>
+              {insurerQuote && <PolicyQuote clause={insurerQuote} who="Insurer relies on" tone="border-notcovered/70" />}
+            </Reveal>
+          </div>
+        ) : (
+          <Reveal when={shown("clause_highlight") && mainClause !== undefined}>
+            {mainClause && <PolicyQuote clause={mainClause} />}
+          </Reveal>
+        )}
+        <Reveal when={hasMoney && (shown("money") || shown("reason") || (debate && shown("outcome_label")))}>
+          <MoneyBar scene={scene} />
+        </Reveal>
+        <Reveal when={scene.outcome === "incomplete" && shown("reason")}>
+          <p className="text-base text-muted">The other scenes still play.</p>
+        </Reveal>
+        <Reveal when={shown("depends_question") && !!scene.depends_on}>
+          <DependsCard question={scene.depends_on ?? ""} ifYes={scene.if_yes} />
+        </Reveal>
+        <Reveal when={shown("insurer_question") && !!dispute}>
+          {dispute && <QuestionCard question={dispute.insurer_question} dependsOn={disputeDependsOn} />}
+        </Reveal>
         <Reveal when={shown("clause_chip")}>
           <div className="flex flex-wrap gap-2">
             {clauses.map((clause) => (
@@ -123,24 +187,42 @@ export function SceneView({ scene, onFinished, freezeAtBeat }: { scene: Scene; o
 }
 
 /** What the checker is saying while it checks a citation. */
-function CheckerNote({ state, rejected, retrying }: { state: CheckerState; rejected: string; retrying: boolean }) {
-  const text = retrying ? "↻ The lawyer tries again with a real clause…"
+function CheckerNote({ state, rejected, retrying, verified, centred }: {
+  state: CheckerState; rejected: string; retrying: boolean; verified: boolean; centred: boolean;
+}) {
+  const text = verified ? "✓ Both quotes are in your policy" : retrying ? "↻ The lawyer tries again with a real clause…"
     : state === "reject" ? rejected : state === "accept" ? "✓ Found in your policy" : "Checking the quote…";
   const tone = retrying ? "border-gold text-gold" : state === "reject" ? "border-notcovered text-notcovered"
     : state === "accept" ? "border-covered text-covered" : "border-line text-ink";
   return (
     <motion.p key={text} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-      className={`absolute bottom-24 right-4 rounded-[12px] border-2 bg-paper/90 px-3 py-2 text-sm font-semibold sm:bottom-32 sm:text-base ${tone}`}>
+      className={`absolute rounded-[12px] border-2 bg-paper/90 px-3 py-2 text-sm font-semibold sm:text-base ${tone} ${
+        centred ? "inset-x-0 bottom-3 mx-auto w-fit" : "bottom-24 right-4 sm:bottom-32"}`}>
       {text}
     </motion.p>
   );
 }
 
-function Reveal({ when, children }: { when: boolean; children: ReactNode }) {
+/** The clause the debate is about, as a page from the policy with the quoted words highlighted. */
+function PolicyQuote({ clause, who, tone = "border-line" }: { clause: ClauseRef; who?: string; tone?: string }) {
+  return (
+    <figure className={`h-full rounded-[16px] border bg-panel px-4 py-3 ${tone}`}>
+      {who && <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted">{who}</p>}
+      <figcaption className="text-sm text-muted">
+        <span aria-hidden>📄</span> <span className="font-semibold text-gold">{clauseTitle(clause)}</span> · PDF page {clause.page}
+      </figcaption>
+      <blockquote className="mt-2 text-base text-ink">
+        “<mark className="rounded-[4px] bg-gold/20 px-1 text-ink">{shortQuote(clause.quote, 160)}</mark>”
+      </blockquote>
+    </figure>
+  );
+}
+
+function Reveal({ when, children, className }: { when: boolean; children: ReactNode; className?: string }) {
   return (
     <AnimatePresence initial={false}>
       {when && (
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+        <motion.div className={className} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           {children}
         </motion.div>
       )}

@@ -1,4 +1,4 @@
-import type { CitationFix, ClauseRef, Scene } from "../lib/types";
+import type { CitationFix, ClauseRef, Scene, Verdict } from "../lib/types";
 
 /** Runs recorded before clause types were sent only have the id and section to go on. */
 export function isDefinition(clause: ClauseRef): boolean {
@@ -13,9 +13,16 @@ function definedTerm(clause: ClauseRef): string {
   return clause.id.replace(/^def-/, "").replace(/-/g, " ");
 }
 
-/** How a clause is named on screen: "Clause 4.3", or 'Definition: "you"' for definitions. */
+const NAMED_PART = /^(?:section|part|chapter|clause)\s+[\w.]+/i;
+
+/** A clause id as the traveller reads it: "Clause 4.3", or "Section 19" for "Section 19-benefit-1". */
+export function clauseName(id: string): string {
+  return id.match(NAMED_PART)?.[0] ?? `Clause ${id}`;
+}
+
+/** How a clause is named on screen: "Clause 4.3", "Section 19", or 'Definition: "you"' for definitions. */
 export function clauseTitle(clause: ClauseRef): string {
-  return isDefinition(clause) ? `Definition: “${definedTerm(clause)}”` : `Clause ${clause.id}`;
+  return isDefinition(clause) ? `Definition: “${definedTerm(clause)}”` : clauseName(clause.id);
 }
 
 const rank = (clause: ClauseRef) => (isDefinition(clause) ? 2 : clause.type === "benefit" ? 0 : 1);
@@ -34,6 +41,18 @@ export function decidingClause(scene: Scene): ClauseRef | null {
   return main.find((c) => c.type === "exclusion") ?? main[0] ?? null;
 }
 
+/**
+ * The words a lawyer's case rests on: their first citation of a clause that isn't a definition
+ * (else their first citation), with the quote they used.
+ */
+export function decidingQuote(verdict: Verdict, clauses: ClauseRef[]): ClauseRef | null {
+  const cited = verdict.citations.map((c) => {
+    const known = clauses.find((k) => k.id === c.clause_id);
+    return known ? { ...known, quote: c.quote } : null;
+  }).filter((c): c is ClauseRef => c !== null);
+  return cited.find((c) => !isDefinition(c)) ?? cited[0] ?? null;
+}
+
 /** Shortens a quote to one line, cutting at a word and marking the cut. */
 export function shortQuote(quote: string, max = 70): string {
   const text = quote.trim().replace(/\s+/g, " ");
@@ -46,8 +65,8 @@ export function shortQuote(quote: string, max = 70): string {
 export function rejectionText(fix: CitationFix | undefined): string {
   if (!fix) return "✗ Not in your policy";
   return fix.problem === "no_such_clause"
-    ? `✗ Clause ${fix.clause_id} — not in your policy`
-    : `✗ Quote not in clause ${fix.clause_id}`;
+    ? `✗ ${clauseName(fix.clause_id)} — not in your policy`
+    : `✗ Quote not in ${clauseName(fix.clause_id)}`;
 }
 
 /** Scenes in trip order by day; scenes without a day keep their place after the dated ones. */

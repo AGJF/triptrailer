@@ -26,9 +26,10 @@ describe("beatsFor", () => {
     expect(beats.indexOf("citation_accepted")).toBeLessThan(beats.indexOf("verdict"));
   });
 
-  it("disputed starts on the highlighted clause, then both lawyers, then the question", () => {
+  it("disputed starts on the highlighted clause, then both lawyers, then the question and its clause", () => {
     expect(beatsFor(FIXTURES.disputed)).toEqual(
-      ["background", "clause_highlight", "advocate_argues", "insurer_argues", "checker_verifies", "outcome_label", "insurer_question"]);
+      ["background", "clause_highlight", "advocate_argues", "insurer_argues", "checker_verifies", "outcome_label",
+        "insurer_question", "clause_chip"]);
   });
 
   it("vague scenes shrug instead of arguing and never show money", () => {
@@ -38,8 +39,9 @@ describe("beatsFor", () => {
     expect(beats).not.toContain("money");
   });
 
-  it("depends asks the user's question", () => {
+  it("depends asks the user's question and has no money beat", () => {
     expect(beatsFor(FIXTURES.depends)).toContain("depends_question");
+    expect(beatsFor(FIXTURES.depends)).not.toContain("money");
   });
 
   it("only an unverified citation plays the magnifier, and it ends on ✗ with no ✓", () => {

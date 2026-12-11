@@ -20,6 +20,7 @@ describe("clause titles", () => {
   it("reads the term from the definition text, even in runs recorded without clause types", () => {
     expect(clauseTitle(valuables)).toBe("Definition: “Valuables”");
     expect(clauseTitle(medical)).toBe("Clause 2.1");
+    expect(clauseTitle(clause("Section 19-benefit-1", "Loss or Damage of Baggage", "benefit"))).toBe("Section 19");
   });
 });
 
@@ -49,7 +50,7 @@ describe("deciding clause", () => {
 describe("rejected citation", () => {
   it("names the clause the checker rejected", () => {
     expect(rejectionText({ role: "advocate", clause_id: "9.9", problem: "no_such_clause" })).toBe("✗ Clause 9.9 — not in your policy");
-    expect(rejectionText({ role: "insurer", clause_id: "2.1", problem: "quote_not_found" })).toBe("✗ Quote not in clause 2.1");
+    expect(rejectionText({ role: "insurer", clause_id: "2.1", problem: "quote_not_found" })).toBe("✗ Quote not in Clause 2.1");
   });
 });
 
