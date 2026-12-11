@@ -65,6 +65,11 @@ class TruncatedOutput(LLMError):
 class InvalidOutput(LLMError):
     user_message = "The AI's answer didn't match the expected format, even after a retry."
 
+    def __init__(self, message: str, last_text: str = ""):
+        super().__init__(message)
+        # The model's final answer, so a caller can still use the parts of it that are valid.
+        self.last_text = last_text
+
 
 # Provider interface
 
@@ -232,6 +237,7 @@ class LLMClient:
         limits = self.settings.limits(tier)
         json_schema = schema.model_json_schema()
         prompt = user
+        last_text = ""
         for attempt in range(1, MAX_REASKS + 2):
             response, latency_ms = await self._send(role, tier, limits, system, prompt, json_schema)
             entry = TraceEntry(
@@ -248,6 +254,7 @@ class LLMClient:
                 entry.outcome = "truncated"
                 self.trace.add(entry)
                 raise TruncatedOutput(f"{role}: output hit the model's length limit")
+            last_text = response.text
             try:
                 result = schema.model_validate_json(response.text)
             except ValidationError as exc:
@@ -258,7 +265,7 @@ class LLMClient:
                 continue
             self.trace.add(entry)
             return result
-        raise InvalidOutput(f"{role}: invalid output after {MAX_REASKS} re-ask")
+        raise InvalidOutput(f"{role}: invalid output after {MAX_REASKS} re-ask", last_text)
 
     async def _send(
         self, role: str, tier: Tier, limits: TierLimits, system: str, user: str, json_schema: dict
