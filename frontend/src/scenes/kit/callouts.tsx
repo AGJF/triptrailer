@@ -10,7 +10,7 @@ export function VerdictCallout({ outcome, label }: { outcome: Outcome; label?: s
   return (
     <div className={`inline-flex items-center gap-3 rounded-[12px] border-2 bg-paper/90 px-4 py-2 ${style.text}`}
       style={{ borderColor: "currentColor" }}>
-      <span className={`flex h-8 w-8 items-center justify-center rounded-full text-lg font-bold text-paper ${style.solid}`} aria-hidden>
+      <span className={`flex h-8 w-8 items-center justify-center rounded-full text-xl font-bold text-paper ${style.solid}`} aria-hidden>
         {style.icon}
       </span>
       <span className={`font-display leading-none tracking-wide ${text.length > 16 ? "max-w-[220px] text-[28px]" : "text-[40px]"}`}>{text}</span>
@@ -25,7 +25,7 @@ export function ClauseChip({ title, section, page, onOpen }: { title: string; se
       className="inline-flex items-center gap-2 rounded-full border border-gold/60 bg-paper/90 px-3 py-1 text-sm text-ink hover:bg-gold/10">
       <span aria-hidden>📄</span>
       <span className="font-semibold text-gold">{title}</span>
-      <span className="text-muted">{section ? `${section} · ` : ""}PDF page {page}</span>
+      <span className="text-muted">{section && <span className="hidden sm:inline">{section} · </span>}PDF page {page}</span>
     </button>
   );
 }
@@ -90,7 +90,7 @@ export function DependsCard({ question, ifYes }: { question: string; ifYes?: IfY
   return (
     <div className="rounded-[16px] border border-depends/60 bg-paper/90 px-4 py-3">
       <p className="text-sm font-semibold uppercase tracking-[0.2em] text-depends">It depends on you</p>
-      <p className="mt-1 text-lg font-semibold text-ink">{question}</p>
+      <p className="mt-1 text-xl font-semibold text-ink">{question}</p>
       {ifYes && <p className={`mt-2 text-base ${OUTCOME_STYLE[ifYes.outcome].text}`}>{ifYesText(ifYes)}</p>}
       <p className="text-base text-muted">If not → it may not be covered; check the clause</p>
     </div>

@@ -85,7 +85,7 @@ function Row({ y, w, h, gap }: { y: number; w: number; h: number; gap: number })
 /** Two rows of empty seats in front of you, their tops catching the screen's glow. */
 function Seats() {
   return (
-    <div aria-hidden className="pointer-events-none relative z-40 -mt-16 sm:-mt-24">
+    <div aria-hidden className="pointer-events-none relative z-40 -mt-12 hidden sm:block">
       <div className="absolute inset-x-0 -top-6 h-20 bg-[radial-gradient(ellipse_at_top,rgb(160_190_255/0.10),transparent_70%)]" />
       <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="xMidYMax meet" className="relative block w-full">
         <g fill="#0a0d14" stroke="rgb(160 190 255 / 0.16)" strokeWidth="1.5">

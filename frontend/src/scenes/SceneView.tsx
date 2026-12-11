@@ -114,11 +114,11 @@ export function SceneView({ scene, onFinished, freezeAtBeat, pdfLink = () => NO_
 
           <AnimatePresence>
             {(shown("verdict") || shown("outcome_label")) && (
-              <motion.div key="verdict" className="absolute right-4 top-4 flex origin-top-right scale-75 flex-col items-end sm:scale-100"
+              <motion.div key="verdict" className="absolute right-4 top-12 flex sm:top-4 origin-top-right scale-75 flex-col items-end sm:scale-100"
                 initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0.4 }}>
                 <VerdictCallout outcome={scene.outcome} label={scene.label} />
                 {reason && (
-                  <p className="mt-2 rounded-[12px] border border-line bg-paper px-3 py-2 text-sm text-ink">
+                  <p className="mt-2 hidden rounded-[12px] border border-line bg-paper px-3 py-2 text-sm text-ink sm:block">
                     “{shortQuote(reason.quote, 48)}” <span className="font-semibold text-gold">· {clauseTitle(reason)}</span>
                   </p>
                 )}
@@ -128,11 +128,11 @@ export function SceneView({ scene, onFinished, freezeAtBeat, pdfLink = () => NO_
 
           {scene.outcome === "disputed" && dispute && (
             <>
-              <Reveal when={shown("advocate_argues")} className="absolute left-4 top-[22%] origin-top-left scale-75 sm:scale-100">
+              <Reveal when={shown("advocate_argues")} className="absolute left-4 top-[22%] hidden sm:block">
                 <SpeechBubble who="Advocate" text={dispute.advocate_bubble} tail="left"
                   source={advocateQuote ? clauseTitle(advocateQuote) : undefined} />
               </Reveal>
-              <Reveal when={shown("insurer_argues")} className="absolute right-4 top-[22%] origin-top-right scale-75 sm:scale-100">
+              <Reveal when={shown("insurer_argues")} className="absolute right-4 top-[22%] hidden sm:block">
                 <SpeechBubble who="Insurer" text={dispute.insurer_bubble} tail="right"
                   source={insurerQuote ? clauseTitle(insurerQuote) : undefined} />
               </Reveal>
@@ -151,13 +151,20 @@ export function SceneView({ scene, onFinished, freezeAtBeat, pdfLink = () => NO_
       </div>
 
       <div className="mt-4 space-y-3">
+        <Reveal when={!!reason && shown("verdict")} className="sm:hidden">
+          {reason && (
+            <p className="rounded-[12px] border border-line bg-panel px-3 py-2 text-sm text-ink">
+              “{shortQuote(reason.quote, 80)}” <span className="font-semibold text-gold">· {clauseTitle(reason)}</span>
+            </p>
+          )}
+        </Reveal>
         {scene.outcome === "disputed" ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Reveal when={shown("advocate_argues") && !!advocateQuote}>
-              {advocateQuote && <PolicyQuote clause={advocateQuote} who="Advocate relies on" tone="border-primary" link={pdfLink(advocateQuote.page)} />}
+              {advocateQuote && <PolicyQuote clause={advocateQuote} who="Advocate relies on" said={dispute?.advocate_bubble} tone="border-primary" link={pdfLink(advocateQuote.page)} />}
             </Reveal>
             <Reveal when={shown("insurer_argues") && !!insurerQuote}>
-              {insurerQuote && <PolicyQuote clause={insurerQuote} who="Insurer relies on" tone="border-notcovered/70" link={pdfLink(insurerQuote.page)} />}
+              {insurerQuote && <PolicyQuote clause={insurerQuote} who="Insurer relies on" said={dispute?.insurer_bubble} tone="border-notcovered/70" link={pdfLink(insurerQuote.page)} />}
             </Reveal>
           </div>
         ) : (
@@ -209,10 +216,13 @@ function CheckerNote({ state, rejected, retrying, verified, centred }: {
 }
 
 /** The clause the debate is about, as a page from the policy with the quoted words highlighted. */
-function PolicyQuote({ clause, who, tone = "border-line", link }: { clause: ClauseRef; who?: string; tone?: string; link: PdfLink }) {
+function PolicyQuote({ clause, who, said, tone = "border-line", link }: {
+  clause: ClauseRef; who?: string; said?: string; tone?: string; link: PdfLink;
+}) {
   return (
     <figure className={`h-full rounded-[16px] border bg-panel px-4 py-3 ${tone}`}>
       {who && <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted">{who}</p>}
+      {said && <p className="mt-1 text-base font-semibold text-ink sm:hidden">“{said}”</p>}
       <figcaption className="text-sm text-muted">
         <span aria-hidden>📄</span> <span className="font-semibold text-gold">{clauseTitle(clause)}</span> · <PdfPage page={clause.page} link={link} />
       </figcaption>

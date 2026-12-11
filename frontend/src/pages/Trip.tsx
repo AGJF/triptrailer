@@ -32,7 +32,7 @@ export function Trip({ onStart }: Props) {
         One or two sentences: where, how long, who's going (with ages), activities, and any health conditions.
       </p>
       <Card className="mt-6">
-        <label htmlFor="trip" className="text-lg font-semibold">
+        <label htmlFor="trip" className="text-xl font-semibold">
           Your trip
         </label>
         <textarea

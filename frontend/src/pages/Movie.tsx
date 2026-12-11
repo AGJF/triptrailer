@@ -104,9 +104,9 @@ export function Movie({ result, startAt = 0, freezeAtBeat, pdfLink = () => NO_LI
         )}
       </div>
 
-      <nav className="mt-6 flex items-center justify-between gap-3" aria-label="Scenes">
+      <nav className="mt-6 grid grid-cols-[auto_1fr_auto] items-center gap-3" aria-label="Scenes">
         <Button variant="secondary" onClick={() => go(index - 1)} disabled={index === 0}>← Back</Button>
-        <ol className="flex gap-2">
+        <ol className="flex flex-wrap justify-center gap-2">
           {scenes.map((s, i) => (
             <li key={s.scenario_id}>
               <button type="button" onClick={() => go(i)} aria-current={i === index ? "step" : undefined}

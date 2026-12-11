@@ -46,7 +46,7 @@ function Figure({ label, value, tone = "text-ink" }: { label: string; value: str
   return (
     <div>
       <p className="text-sm text-muted">{label}</p>
-      <p className={`text-xl font-bold ${tone}`}>{value}</p>
+      <p className={`text-base font-bold sm:text-xl ${tone}`}>{value}</p>
     </div>
   );
 }

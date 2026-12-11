@@ -70,8 +70,8 @@ export function UploadPolicy({ onUploaded, onSample }: Props) {
             dragging ? "border-primary bg-primary/5" : "border-line"
           }`}
         >
-          <span className="text-2xl" aria-hidden>📄</span>
-          <p className="mt-2 text-lg font-semibold">{file ? file.name : "Drop your policy PDF here"}</p>
+          <span className="text-[28px]" aria-hidden>📄</span>
+          <p className="mt-2 text-xl font-semibold">{file ? file.name : "Drop your policy PDF here"}</p>
           <p className="text-sm text-muted">or click to choose a file · up to 15 MB</p>
           <input
             ref={input}
@@ -104,7 +104,7 @@ export function UploadPolicy({ onUploaded, onSample }: Props) {
             </p>
             {upload.plans.length > 0 && (
               <fieldset className="mt-4">
-                <legend className="text-lg font-semibold">Which plan did you buy?</legend>
+                <legend className="text-xl font-semibold">Which plan did you buy?</legend>
                 <p className="text-sm text-muted">These plan names were found in your policy.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {[...upload.plans, NOT_SURE].map((plan) => (
