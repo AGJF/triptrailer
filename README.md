@@ -67,6 +67,11 @@ Labels: **REAL** = real users or real policies · **SEEDED** = fictional data I 
 
 Every time I rejected or corrected AI output is logged, with the commit, in [AI_LOG.md](AI_LOG.md).
 
+The clearest examples are where I checked the AI against the source documents:
+- [Entry 3](AI_LOG.md): the AI-drafted DemoSure policy had a dispute trap that could never trigger, and accidental ambiguities that changed the planned outcomes.
+- [Entry 4](AI_LOG.md): the Reader agent turned FWD's index of defined words into fake definitions and cut the sentence that decides skiing scenarios. My hand-checked FWD checklist caught it.
+- [Entry 5](AI_LOG.md): AI-written Verifier tests encoded the AI's own assumptions (a truncated clause, an invented age rule), not the policies.
+
 ### Bugs the AI caught in its own code
 
 These were written by Claude Code and found by Claude Code while testing, not by me, so they are not in the AI log:
@@ -76,8 +81,9 @@ These were written by Claude Code and found by Claude Code while testing, not by
 ### Tools and libraries
 
 **AI tools**
-- Claude Code
-- Gemini API (free tier)
+- Claude Code (building)
+- Claude chat (planning and second-opinion reviews)
+- Gemini API, free tier: Gemini 3.8 Flash and Gemini 3.5 Flash-Lite (the app's agents)
 
 **Open-source projects**
 - FastAPI
