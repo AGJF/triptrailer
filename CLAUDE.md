@@ -85,7 +85,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
       - both lawyers set `wording_unclear` → label "≈ Vague policy";
       - a clause the lawyers cite has a `conflict_note` (the policy states two different numbers) → label "≈ Policy gives two different limits", show both numbers, and the insurer question names both, e.g. "Your summary table says S$600 per article on the Plus plan, but Section 19 says S$700. Which limit applies to my claim?" No payout maths runs.
    5. Lawyers disagree on whether the policy pays (covered or partial vs not_covered) → `disputed` (D19). Covered vs partial is agreement: the code's payout picks the label; if no payout can be computed, the label is `partial`.
-   6. They agree and either gives `depends_on` → `depends`.
+   6. They agree and either gives `depends_on` → `depends`. The scene shows no money itself; the Verifier runs rule 9's payout logic as if the answer is yes and stores `if_yes: {outcome, payout_sgd, you_pay_sgd}` (D31). With no computable payout, `if_yes.outcome` is the cautious lawyer label and `payout_sgd` is null. The player shows "If yes → ◐ Partly covered, insurer pays $700" and "If not → it may not be covered; check the clause".
    7. A clause the lawyers cite has a `limits_note` (per-item limits differ by item type) → keep the lawyers' agreed label but compute no payout: the scene shows the overall cap plus the note, and the money bar says "Limit depends on item type, see clause". A confidently wrong number is worse than no number.
    8. They agree on `not_covered` → `not_covered`.
    9. They agree on `covered` or `partial`, and the code payout decides the label:
@@ -120,7 +120,10 @@ Required Verifier test cases (write these first, from the policy, not from the i
 - Trip scene beats: background → character enters → event → verdict callout → money bar → clause chip → do-now callout.
 - Disputed scene beats: clause page with the ambiguous phrase highlighted → Advocate bubble (scale tips left) → Insurer bubble (scale tips right) → checker verifies both quotes, scale settles level, "Disputed" → traveller sends the insurer question. If either lawyer gave `depends_on`, show it in the dispute card ("It may depend on: …").
 - Vague policy scene beats: clause page with the vague phrase highlighted → both lawyers shrug → "Vague policy" → traveller sends the insurer question.
-- Invalid citation is animated too: the checker's magnifier scans the policy, red ✗ "Not in your policy", the agent retries, green ✓.
+- Invalid citation is animated too: the checker's magnifier scans the policy, red ✗ naming the clause ("✗ Clause 9.9 — not in your policy"), the agent retries, green ✓. If the retry also fails, the scene ends on ✗ and the Verifier's note explains it in plain words.
+- Disputed scenes show each lawyer's own deciding quote (their first non-definition citation): the clause name in their bubble, and the quote highlighted in a card on their side. Vague scenes show the shared clause as a policy page with the quote highlighted. Both end with the insurer question (with a copy button) and the clause chips.
+- For a conflict, code checks that the insurer question names both amounts from the `conflict_note`; if it doesn't, the question is rebuilt from the note.
+- Clause names hide the Reader's suffixes: "Section 19-benefit-1" shows as "Section 19".
 - Every scene has a "Read more" drawer with the full clause text and, for disputes, the full arguments.
 - Pages are always PDF pages (from the `--- page N ---` markers), never the policy's printed page numbers. The drawer labels them "PDF page 19", and the label is a link that opens the uploaded PDF at that page (`#page=19`).
 - Scenes play in trip order by `day` (D30); the result data keeps the Scriptwriter's likelihood order.
@@ -141,6 +144,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
   - `bad_citation_twice`: the retry also fails, so the scene becomes `unverified`.
   - `timeout`: one scenario's lawyer call times out, so that scene becomes `incomplete` and the others still play.
 - With no API key the app still starts and the sample replay works.
+- Development only: `?run=fixtures` plays handmade test scenes with a single TEST FIXTURE badge instead of the three run labels, because they are neither a live run nor a recorded replay. Any screenshot of them must keep that badge.
 - Comparison mode (two PDFs side by side): deferred, NOT BUILT. Do not build it. The same insight is shown by running one trip on two policies, one trailer after the other.
 
 ## Error states (each must be designed, not a raw error)
