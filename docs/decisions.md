@@ -318,10 +318,18 @@ Key decisions made while building TripTrailer: the options considered, what was 
 - **Options considered:** A. save uploads on the server to serve them; B. keep the uploaded file in the browser and link to its in-memory copy; C. no links.
 - **Chosen:** B, matched by SHA-256. Each run's result records `pdf_sha256`. The browser keeps the uploaded file as an object URL with its hash, and revokes the old URL when a new PDF is uploaded.
   - A link opens the uploaded file only if its hash matches the run.
-  - It opens the committed DemoSure PDF (`/api/sample-policy.pdf`; `/api/health` gives its hash) only if the run's hash matches demosure.pdf. The run label (`source: seeded`) is not used, so a replay of a different or edited policy never opens the wrong document.
+  - It opens the committed DemoSure PDF (`/api/sample/policy.pdf`; `/api/health` gives its hash) only if the run's hash matches demosure.pdf. The run label (`source: seeded`) is not used, so a replay of a different or edited policy never opens the wrong document.
   - Otherwise the page shows as plain text. A real-policy replay (a hash but no matching file) adds "(PDF not stored, for privacy)"; the replay screen has no upload, so the note explains rather than asks. Recordings made before D32 and test fixtures have no hash, so they show just "PDF page 2" until re-recorded.
 - **Why:** nothing new is stored, and a link can never point at the wrong document.
 - **Cost:** a replay of a real policy has no links unless the same PDF was uploaded in that browser session.
+
+## D33. Stage seats and the landing backdrop are illustration, exempt from the UI tokens
+
+- **Date:** 2026-12-11
+- **Context:** the step 8 design audit found two things outside the tokens: the cinema seats in `Stage.tsx` use two darker shades than the theatre colour, and the landing trailer's faded backdrop emoji are 120/200 px.
+- **Options considered:** A. force both onto tokens and the type scale; B. treat them as illustration, like the scene kit's own shading.
+- **Chosen:** B. The seats need shades darker than the background to read as seats, and the backdrop emoji is a picture, not text. Every UI element (text, cards, buttons, spacing) stays on the spec.
+- **Cost:** emoji are drawn by the operating system, so on Windows (and over screen share) the backdrop looks like Windows emoji, not the flat SVG art. If it looks off, swap it for a kit prop SVG at low opacity.
 
 # Not built (and why)
 

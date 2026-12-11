@@ -188,6 +188,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
 - Every page has designed empty, loading and error states.
 - Accessible: keyboard navigation, visible gold focus rings, AA contrast.
 - Use no colours, font sizes or spacing outside this spec.
+- Stage seats and the landing backdrop are illustration, exempt from the UI tokens and type scale (D33).
 
 ## How to work
 - For any new feature, propose a short plan (files, steps, tests) and wait for approval before coding. Small fixes may be done directly.
