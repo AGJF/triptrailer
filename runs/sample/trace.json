@@ -5,9 +5,9 @@
   "attempt": 1,
   "outcome": "ok",
   "input_tokens": 1511,
-  "output_tokens": 20,
-  "latency_ms": 1190,
-  "est_cost_usd": 0.0005033,
+  "output_tokens": 14,
+  "latency_ms": 870,
+  "est_cost_usd": 0.0004883,
   "error": ""
  },
  {
@@ -16,9 +16,9 @@
   "attempt": 1,
   "outcome": "ok",
   "input_tokens": 1532,
-  "output_tokens": 150,
-  "latency_ms": 1091,
-  "est_cost_usd": 0.0008345999999999999,
+  "output_tokens": 154,
+  "latency_ms": 1154,
+  "est_cost_usd": 0.0008445999999999999,
   "error": ""
  },
  {
@@ -26,10 +26,10 @@
   "model": "gemini-3.5-flash-lite",
   "attempt": 1,
   "outcome": "ok",
-  "input_tokens": 3482,
-  "output_tokens": 564,
-  "latency_ms": 3045,
-  "est_cost_usd": 0.0024546,
+  "input_tokens": 3480,
+  "output_tokens": 745,
+  "latency_ms": 2581,
+  "est_cost_usd": 0.0029065,
   "error": ""
  },
  {
@@ -37,10 +37,10 @@
   "model": "gemini-3.8-flash",
   "attempt": 1,
   "outcome": "ok",
-  "input_tokens": 2860,
-  "output_tokens": 365,
-  "latency_ms": 4091,
-  "est_cost_usd": 0.0070275,
+  "input_tokens": 3064,
+  "output_tokens": 581,
+  "latency_ms": 5609,
+  "est_cost_usd": 0.0089535,
   "error": ""
  },
  {
@@ -48,10 +48,21 @@
   "model": "gemini-3.8-flash",
   "attempt": 1,
   "outcome": "ok",
-  "input_tokens": 2863,
-  "output_tokens": 574,
-  "latency_ms": 4991,
-  "est_cost_usd": 0.0085995,
+  "input_tokens": 3067,
+  "output_tokens": 915,
+  "latency_ms": 7662,
+  "est_cost_usd": 0.011463,
+  "error": ""
+ },
+ {
+  "role": "advocate",
+  "model": "gemini-3.8-flash",
+  "attempt": 1,
+  "outcome": "ok",
+  "input_tokens": 3021,
+  "output_tokens": 1566,
+  "latency_ms": 12598,
+  "est_cost_usd": 0.0162765,
   "error": ""
  },
  {
@@ -59,32 +70,10 @@
   "model": "gemini-3.8-flash",
   "attempt": 1,
   "outcome": "ok",
-  "input_tokens": 2988,
-  "output_tokens": 1294,
-  "latency_ms": 13890,
-  "est_cost_usd": 0.014187,
-  "error": ""
- },
- {
-  "role": "advocate",
-  "model": "gemini-3.8-flash",
-  "attempt": 1,
-  "outcome": "ok",
-  "input_tokens": 2991,
-  "output_tokens": 2160,
-  "latency_ms": 16492,
-  "est_cost_usd": 0.0206865,
-  "error": ""
- },
- {
-  "role": "advocate",
-  "model": "gemini-3.8-flash",
-  "attempt": 1,
-  "outcome": "ok",
-  "input_tokens": 2960,
-  "output_tokens": 1751,
-  "latency_ms": 18276,
-  "est_cost_usd": 0.0175725,
+  "input_tokens": 3018,
+  "output_tokens": 1026,
+  "latency_ms": 13366,
+  "est_cost_usd": 0.012222,
   "error": ""
  },
  {
@@ -92,10 +81,10 @@
   "model": "gemini-3.8-flash",
   "attempt": 1,
   "outcome": "ok",
-  "input_tokens": 2957,
-  "output_tokens": 818,
-  "latency_ms": 20026,
-  "est_cost_usd": 0.0105705,
+  "input_tokens": 3082,
+  "output_tokens": 851,
+  "latency_ms": 19285,
+  "est_cost_usd": 0.0110055,
   "error": ""
  },
  {
@@ -103,10 +92,21 @@
   "model": "gemini-3.8-flash",
   "attempt": 1,
   "outcome": "ok",
-  "input_tokens": 2904,
-  "output_tokens": 1098,
-  "latency_ms": 25695,
-  "est_cost_usd": 0.012591,
+  "input_tokens": 3085,
+  "output_tokens": 1801,
+  "latency_ms": 21032,
+  "est_cost_usd": 0.018135,
+  "error": ""
+ },
+ {
+  "role": "advocate",
+  "model": "gemini-3.8-flash",
+  "attempt": 1,
+  "outcome": "ok",
+  "input_tokens": 3001,
+  "output_tokens": 1370,
+  "latency_ms": 23447,
+  "est_cost_usd": 0.0147765,
   "error": ""
  },
  {
@@ -114,10 +114,10 @@
   "model": "gemini-3.8-flash",
   "attempt": 1,
   "outcome": "ok",
-  "input_tokens": 2901,
-  "output_tokens": 1267,
-  "latency_ms": 27767,
-  "est_cost_usd": 0.013854,
+  "input_tokens": 2998,
+  "output_tokens": 1315,
+  "latency_ms": 30018,
+  "est_cost_usd": 0.0143595,
   "error": ""
  },
  {
@@ -125,10 +125,10 @@
   "model": "gemini-3.8-flash",
   "attempt": 1,
   "outcome": "ok",
-  "input_tokens": 2918,
-  "output_tokens": 1347,
-  "latency_ms": 26043,
-  "est_cost_usd": 0.0144795,
+  "input_tokens": 3122,
+  "output_tokens": 2291,
+  "latency_ms": 30902,
+  "est_cost_usd": 0.0218655,
   "error": ""
  },
  {
@@ -136,21 +136,21 @@
   "model": "gemini-3.5-flash-lite",
   "attempt": 1,
   "outcome": "invalid",
-  "input_tokens": 3542,
-  "output_tokens": 411,
-  "latency_ms": 1636,
-  "est_cost_usd": 0.0020901,
-  "error": "- scenes.2.do_now.0: String should have at most 60 characters\n- scenes.3.do_now.0: String should have at most 60 characters"
+  "input_tokens": 3622,
+  "output_tokens": 343,
+  "latency_ms": 1486,
+  "est_cost_usd": 0.0019440999999999998,
+  "error": "- scenes.0.do_now.0: String should have at most 60 characters\n- scenes.0.do_now.1: String should have at most 60 characters\n- scenes.1.do_now.0: String should have at most 60 characters\n- scenes.2.do_now.0: String should have at most 60 characters\n- scenes.3.do_now.1: String should have at most 60 characters"
  },
  {
   "role": "director",
   "model": "gemini-3.5-flash-lite",
   "attempt": 2,
   "outcome": "ok",
-  "input_tokens": 3604,
-  "output_tokens": 400,
-  "latency_ms": 1579,
-  "est_cost_usd": 0.0020811999999999996,
+  "input_tokens": 3747,
+  "output_tokens": 307,
+  "latency_ms": 1148,
+  "est_cost_usd": 0.0018916,
   "error": ""
  }
 ]

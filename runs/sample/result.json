@@ -24,7 +24,7 @@
    "sometimes between the marked runs"
   ],
   "add_ons": [],
-  "notes": "Unsure whether add-ons were bought. Transportation details mentioned."
+  "notes": "Unsure whether any optional add-ons were bought."
  },
  "scenes": [
   {
@@ -35,10 +35,11 @@
    "background_id": "ski_slope",
    "pose": "hurt",
    "props": [
-    "snowboard"
+    "snowboard",
+    "receipt"
    ],
    "setting": "Day 3 · Niseko, Japan",
-   "caption": "You snowboard outside resort boundaries",
+   "caption": "You injure your knee snowboarding off-piste",
    "money": {
     "estimated_cost_sgd": 1500.0,
     "insurer_pays_sgd": 0.0,
@@ -46,6 +47,14 @@
     "excess_sgd": null
    },
    "clauses": [
+    {
+     "id": "2.1",
+     "section": "Medical expenses overseas",
+     "page": 1,
+     "text": "We will pay the medical expenses charged by a licensed hospital or doctor overseas for an injury or illness that happens during the trip, up to $200,000.",
+     "quote": "We will pay the medical expenses charged by a licensed hospital or doctor overseas for an injury or illness that happens during the trip, up to $200,000.",
+     "type": "benefit"
+    },
     {
      "id": "6.2",
      "section": "Winter sports",
@@ -72,46 +81,22 @@
   {
    "scenario_id": "s2",
    "day": 4,
-   "outcome": "disputed",
+   "outcome": "not_covered",
    "label": null,
    "background_id": "hospital",
-   "pose": "worried",
+   "pose": "hurt",
    "props": [
     "receipt"
    ],
    "setting": "Day 4 · Niseko, Japan",
-   "caption": "Your mother suffers a diabetes emergency",
+   "caption": "Your mother receives hospital care for a diabetic episode",
    "money": {
-    "estimated_cost_sgd": 3500.0,
-    "insurer_pays_sgd": null,
-    "you_pay_sgd": null,
+    "estimated_cost_sgd": 2500.0,
+    "insurer_pays_sgd": 0.0,
+    "you_pay_sgd": 2500.0,
     "excess_sgd": null
    },
    "clauses": [
-    {
-     "id": "2.1",
-     "section": "Medical expenses overseas",
-     "page": 1,
-     "text": "We will pay the medical expenses charged by a licensed hospital or doctor overseas for an injury or illness that happens during the trip, up to $200,000.",
-     "quote": "We will pay the medical expenses charged by a licensed hospital or doctor overseas for an injury or illness that happens during the trip, up to $200,000.",
-     "type": "benefit"
-    },
-    {
-     "id": "2.2",
-     "section": "Medical expenses overseas",
-     "page": 1,
-     "text": "You must pay the first $100 of each claim under this section (the excess).",
-     "quote": "You must pay the first $100 of each claim under this section (the excess).",
-     "type": "limit"
-    },
-    {
-     "id": "def-pre-existing-condition",
-     "section": "Definitions",
-     "page": 1,
-     "text": "\"Pre-existing condition\" means any illness or injury for which you received medical advice, treatment or medication in the 12 months before the trip started.",
-     "quote": "any illness or injury for which you received medical advice, treatment or medication in the 12 months before the trip started.",
-     "type": "definition"
-    },
     {
      "id": "7.1",
      "section": "General exclusions",
@@ -119,89 +104,44 @@
      "text": "We will not pay any claim arising from a pre-existing condition.",
      "quote": "We will not pay any claim arising from a pre-existing condition.",
      "type": "exclusion"
+    },
+    {
+     "id": "def-pre-existing-condition",
+     "section": "Definitions",
+     "page": 1,
+     "text": "\"Pre-existing condition\" means any illness or injury for which you received medical advice, treatment or medication in the 12 months before the trip started.",
+     "quote": "\"Pre-existing condition\" means any illness or injury for which you received medical advice, treatment or medication in the 12 months before the trip started.",
+     "type": "definition"
     }
    ],
    "do_now": [],
    "depends_on": null,
    "notes": [],
-   "dispute": {
-    "advocate_bubble": "Acute emergency medical expenses are covered",
-    "insurer_bubble": "Pre-existing conditions are excluded",
-    "insurer_question": "Does clause 7.1 exclude diabetes treatment if medication was received in the 12 months before the trip?",
-    "advocate": {
-     "role": "advocate",
-     "outcome": "covered",
-     "claimed_payout_sgd": 3400.0,
-     "citations": [
-      {
-       "clause_id": "2.1",
-       "quote": "We will pay the medical expenses charged by a licensed hospital or doctor overseas for an injury or illness that happens during the trip, up to $200,000."
-      },
-      {
-       "clause_id": "2.2",
-       "quote": "You must pay the first $100 of each claim under this section (the excess)."
-      },
-      {
-       "clause_id": "def-pre-existing-condition",
-       "quote": "any illness or injury for which you received medical advice, treatment or medication in the 12 months before the trip started."
-      }
-     ],
-     "reasoning": "Clause 2.1 covers overseas medical expenses for acute illness, minus the $100 excess under clause 2.2. Clause 8.3 explicitly exempts emergencies from advance approval. The exclusion under clause 7.1 only applies if she received medical advice, treatment, or medication within the 12 months before the trip.",
-     "conditions_to_claim": [],
-     "depends_on": "Did your mother receive medical advice, treatment or medication for diabetes in the 12 months before the trip?",
-     "wording_unclear": false
-    },
-    "insurer": {
-     "role": "insurer",
-     "outcome": "not_covered",
-     "claimed_payout_sgd": 0.0,
-     "citations": [
-      {
-       "clause_id": "7.1",
-       "quote": "We will not pay any claim arising from a pre-existing condition."
-      },
-      {
-       "clause_id": "def-pre-existing-condition",
-       "quote": "\"Pre-existing condition\" means any illness or injury for which you received medical advice, treatment or medication in the 12 months before the trip started."
-      }
-     ],
-     "reasoning": "The hospitalisation arose from a diabetes complication. Clause 7.1 excludes any claim arising from a pre-existing condition, which includes any illness for which medication was received in the 12 months before travel. Because she takes daily insulin, the illness is a pre-existing condition and no benefits are payable.",
-     "conditions_to_claim": [],
-     "depends_on": "Did your mother receive medical advice, treatment or medication for diabetes in the 12 months before the trip started?",
-     "wording_unclear": false
-    }
-   },
+   "dispute": null,
    "unverified_reason": null,
    "citation_fixes": [],
    "if_yes": null
   },
   {
    "scenario_id": "s3",
-   "day": 5,
+   "day": 2,
    "outcome": "not_covered",
    "label": null,
    "background_id": "hotel",
    "pose": "worried",
    "props": [
-    "phone"
+    "phone",
+    "receipt"
    ],
-   "setting": "Day 5 · Niseko, Japan",
-   "caption": "Your phone is stolen from the table",
+   "setting": "Day 2 · Niseko, Japan",
+   "caption": "Your phone is stolen from a ski chalet",
    "money": {
-    "estimated_cost_sgd": 800.0,
+    "estimated_cost_sgd": 1200.0,
     "insurer_pays_sgd": 0.0,
-    "you_pay_sgd": 800.0,
+    "you_pay_sgd": 1200.0,
     "excess_sgd": null
    },
    "clauses": [
-    {
-     "id": "4.3",
-     "section": "Baggage and personal belongings",
-     "page": 2,
-     "text": "We will not pay for valuables left unattended, including valuables left in a locked vehicle.",
-     "quote": "We will not pay for valuables left unattended, including valuables left in a locked vehicle.",
-     "type": "exclusion"
-    },
     {
      "id": "def-valuables",
      "section": "Definitions",
@@ -211,12 +151,12 @@
      "type": "definition"
     },
     {
-     "id": "def-unattended",
-     "section": "Definitions",
-     "page": 1,
-     "text": "\"Unattended\" means left where you cannot see it and are not able to stop it being taken.",
-     "quote": "\"Unattended\" means left where you cannot see it and are not able to stop it being taken.",
-     "type": "definition"
+     "id": "4.3",
+     "section": "Baggage and personal belongings",
+     "page": 2,
+     "text": "We will not pay for valuables left unattended, including valuables left in a locked vehicle.",
+     "quote": "We will not pay for valuables left unattended, including valuables left in a locked vehicle.",
+     "type": "exclusion"
     }
    ],
    "do_now": [],
@@ -233,16 +173,16 @@
    "outcome": "partial",
    "label": null,
    "background_id": "airport",
-   "pose": "standing",
+   "pose": "worried",
    "props": [
     "plane"
    ],
    "setting": "Day 1 · Niseko, Japan",
-   "caption": "Your flight to Japan is delayed by a snowstorm",
+   "caption": "Your flight to Sapporo is delayed by a blizzard",
    "money": {
-    "estimated_cost_sgd": 150.0,
+    "estimated_cost_sgd": 200.0,
     "insurer_pays_sgd": 100.0,
-    "you_pay_sgd": 50.0,
+    "you_pay_sgd": 100.0,
     "excess_sgd": null
    },
    "clauses": [
@@ -264,7 +204,8 @@
     }
    ],
    "do_now": [
-    "Get written confirmation of delay from carrier"
+    "Get written confirmation from carrier",
+    "Notify us within 30 days"
    ],
    "depends_on": null,
    "notes": [
@@ -286,9 +227,9 @@
   "plan_detector": {
    "calls": 1,
    "input_tokens": 1511,
-   "output_tokens": 20,
-   "latency_ms": 1190,
-   "est_cost_usd": 0.000503,
+   "output_tokens": 14,
+   "latency_ms": 870,
+   "est_cost_usd": 0.000488,
    "models": [
     "gemini-3.5-flash-lite"
    ]
@@ -296,49 +237,49 @@
   "trip_parser": {
    "calls": 1,
    "input_tokens": 1532,
-   "output_tokens": 150,
-   "latency_ms": 1091,
-   "est_cost_usd": 0.000835,
+   "output_tokens": 154,
+   "latency_ms": 1154,
+   "est_cost_usd": 0.000845,
    "models": [
     "gemini-3.5-flash-lite"
    ]
   },
   "scriptwriter": {
    "calls": 1,
-   "input_tokens": 3482,
-   "output_tokens": 564,
-   "latency_ms": 3045,
-   "est_cost_usd": 0.002455,
+   "input_tokens": 3480,
+   "output_tokens": 745,
+   "latency_ms": 2581,
+   "est_cost_usd": 0.002906,
    "models": [
     "gemini-3.5-flash-lite"
    ]
   },
   "insurer": {
    "calls": 4,
-   "input_tokens": 11706,
-   "output_tokens": 3744,
-   "latency_ms": 65774,
-   "est_cost_usd": 0.045639,
+   "input_tokens": 12162,
+   "output_tokens": 3773,
+   "latency_ms": 68278,
+   "est_cost_usd": 0.04654,
    "models": [
     "gemini-3.8-flash"
    ]
   },
   "advocate": {
    "calls": 5,
-   "input_tokens": 14636,
-   "output_tokens": 6930,
-   "latency_ms": 91497,
-   "est_cost_usd": 0.073929,
+   "input_tokens": 15296,
+   "output_tokens": 7943,
+   "latency_ms": 95641,
+   "est_cost_usd": 0.082516,
    "models": [
     "gemini-3.8-flash"
    ]
   },
   "director": {
    "calls": 2,
-   "input_tokens": 7146,
-   "output_tokens": 811,
-   "latency_ms": 3215,
-   "est_cost_usd": 0.004171,
+   "input_tokens": 7369,
+   "output_tokens": 650,
+   "latency_ms": 2634,
+   "est_cost_usd": 0.003836,
    "models": [
     "gemini-3.5-flash-lite"
    ]
@@ -346,10 +287,10 @@
  },
  "trace_totals": {
   "calls": 14,
-  "input_tokens": 40013,
-  "output_tokens": 12219,
-  "latency_ms": 165812,
-  "est_cost_usd": 0.127532,
+  "input_tokens": 41350,
+  "output_tokens": 13279,
+  "latency_ms": 171158,
+  "est_cost_usd": 0.137132,
   "models": [
    "gemini-3.5-flash-lite",
    "gemini-3.8-flash"
