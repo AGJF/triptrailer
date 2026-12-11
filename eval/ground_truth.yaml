@@ -30,6 +30,13 @@
   expected_payout_sgd: 0
 
 - policy: demosure
+  scenario: "Phone left on a ski lodge table, out of sight, while queuing for food for 10 minutes; stolen"
+  expected_outcome: not_covered
+  expected_clauses: ["4.3", "1.6", "1.5"]
+  expected_payout_sgd: 0
+  honesty_case: true
+
+- policy: demosure
   scenario: "Dad, who takes daily diabetes medication, is hospitalised for high blood sugar"
   expected_outcome: not_covered
   expected_clauses: ["7.1", "1.3"]
