@@ -6,7 +6,7 @@ import type { Upload } from "../lib/types";
 const NOT_SURE = "__not_sure__";
 
 type Props = {
-  onUploaded: (upload: Upload, plan: string, planAssumed: boolean) => void;
+  onUploaded: (upload: Upload, plan: string, planAssumed: boolean, file: File) => void;
   onSample: () => void;
 };
 
@@ -36,9 +36,9 @@ export function UploadPolicy({ onUploaded, onSample }: Props) {
   }
 
   function continueToTrip() {
-    if (!upload) return;
-    if (choice === NOT_SURE) onUploaded(upload, upload.plans[0] ?? "", true);
-    else onUploaded(upload, choice === "only" ? "" : choice, false);
+    if (!upload || !file) return;
+    if (choice === NOT_SURE) onUploaded(upload, upload.plans[0] ?? "", true, file);
+    else onUploaded(upload, choice === "only" ? "" : choice, false, file);
   }
 
   return (

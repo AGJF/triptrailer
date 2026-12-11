@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClauseRef } from "../lib/types";
-import { clauseTitle, decidingClause, orderClauses, rejectionText, scenesByDay, shortQuote } from "./clauses";
+import { clauseTitle, decidingClause, orderClauses, rejectionText, scenesByDay, shortQuote, splitAtQuote } from "./clauses";
 import { makeScene } from "./fixtures";
 
 const clause = (id: string, section: string, type: ClauseRef["type"], text = "Some wording."): ClauseRef =>
@@ -63,5 +63,14 @@ describe("scene order", () => {
       makeScene("not_covered", { scenario_id: "s4", day: 3 }),
     ];
     expect(scenesByDay(scenes).map((s) => s.scenario_id)).toEqual(["s3", "s1", "s4", "s2"]);
+  });
+});
+
+describe("splitAtQuote", () => {
+  it("finds the quote ignoring case", () => {
+    expect(splitAtQuote("We pay for Injury abroad.", "injury abroad")).toEqual(["We pay for ", "Injury abroad", "."]);
+  });
+  it("returns null when the quote isn't in the text", () => {
+    expect(splitAtQuote("We pay for injury.", "illness")).toBeNull();
   });
 });

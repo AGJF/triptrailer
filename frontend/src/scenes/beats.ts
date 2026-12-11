@@ -28,6 +28,11 @@ const PAUSES: Outcome[] = ["disputed", "vague", "depends"];
 
 export const pausesAutoplay = (scene: Scene) => PAUSES.includes(scene.outcome);
 
+/** What the paused player asks the user to do. */
+export function pauseHint(outcome: Outcome): string {
+  return outcome === "depends" ? "Your turn: answer the question above" : "Your turn: ask the insurer the question above";
+}
+
 /** The checker catching a fake citation and the lawyer fixing it: ✗ → retry → ✓. */
 const CITATION_FIXED: Beat[] = ["checker_scans", "citation_rejected", "lawyer_retries", "citation_accepted"];
 

@@ -104,6 +104,8 @@ export interface RunResult {
   cached: string[];
   trace_by_role: Record<string, TraceTotals & { models: string[] }>;
   trace_totals: TraceTotals;
+  /** SHA-256 of the policy PDF the run read; older recordings have none. */
+  pdf_sha256?: string | null;
 }
 
 export interface TraceTotals {

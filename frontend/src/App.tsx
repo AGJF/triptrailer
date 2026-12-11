@@ -1,8 +1,9 @@
 import { AnimatePresence } from "motion/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Steps } from "./components/Steps";
 import { Header } from "./components/ui";
 import { getHealth, getRunResult, startRun } from "./lib/api";
+import { pdfHref, sha256Hex, type PdfSources } from "./lib/pdf";
 import type { RunLabels, RunResult, Upload } from "./lib/types";
 import { Landing } from "./pages/Landing";
 import { Movie } from "./pages/Movie";
@@ -22,7 +23,21 @@ const SAMPLE_LABELS: RunLabels = { mode: "replay", source: "seeded", injected: f
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>(() => (devParam("run") ? { name: "loading" } : { name: "landing" }));
-  const [health, setHealth] = useState<{ live: boolean | null; sample: boolean | null }>({ live: null, sample: null });
+  const [health, setHealth] = useState<{ live: boolean | null; sample: boolean | null; sample_pdf_sha256?: string | null }>(
+    { live: null, sample: null });
+  // The uploaded PDF stays in this browser only (it is never saved on the server), so the player can open its pages.
+  const [uploaded, setUploaded] = useState<PdfSources["uploaded"]>(null);
+  const uploadedUrl = useRef<string | null>(null);
+
+  const keepUploadedPdf = useCallback((file: File) => {
+    if (uploadedUrl.current) URL.revokeObjectURL(uploadedUrl.current);
+    const url = URL.createObjectURL(file);
+    uploadedUrl.current = url;
+    setUploaded(null);
+    sha256Hex(file)
+      .then((sha256) => { if (uploadedUrl.current === url) setUploaded({ url, sha256 }); })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     getHealth()
@@ -36,6 +51,9 @@ export default function App() {
         m.makeResult(Object.entries(m.FIXTURES).map(([name, scene]) => ({ ...scene, scenario_id: name }))))
       : runId ? getRunResult(runId) : null;
     load?.then((result) => setScreen({ name: "movie", result })).catch(() => setScreen({ name: "landing" }));
+    return () => {
+      if (uploadedUrl.current) URL.revokeObjectURL(uploadedUrl.current);
+    };
   }, []);
 
   const home = () => setScreen({ name: "landing" });
@@ -62,7 +80,10 @@ export default function App() {
           <UploadPolicy
             key="upload"
             onSample={watchSample}
-            onUploaded={(upload, plan, planAssumed) => setScreen({ name: "trip", upload, plan, planAssumed })}
+            onUploaded={(upload, plan, planAssumed, file) => {
+              keepUploadedPdf(file);
+              setScreen({ name: "trip", upload, plan, planAssumed });
+            }}
           />
         )}
         {screen.name === "trip" && (
@@ -85,7 +106,8 @@ export default function App() {
           />
         )}
         {screen.name === "movie" && (
-          <Movie key="movie" result={screen.result} startAt={devNumber("scene") - 1} freezeAtBeat={devNumber("beat") || undefined} />
+          <Movie key="movie" result={screen.result} startAt={devNumber("scene") - 1} freezeAtBeat={devNumber("beat") || undefined}
+            pdfLink={(page) => pdfHref(page, screen.result.pdf_sha256, { uploaded, sampleSha256: health.sample_pdf_sha256 ?? null })} />
         )}
       </AnimatePresence>
     </div>

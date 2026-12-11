@@ -32,7 +32,7 @@ const C = {
   fwdBaggage: clause("baggage", "Theft of or damage to baggage or personal belongings", 16, "benefit",
     "baggage or personal belongings are stolen or accidentally damaged"),
   singlifeBaggage: clause("Section 19-benefit-1", "Loss or Damage of Baggage", 32, "benefit",
-    "We will cover You for loss, theft or Accidental damage to Your personal belongings or baggage during Your Trip, up to $$1,000 for laptop and up to S$700 for any article",
+    "We will cover You for loss, theft or Accidental damage to Your personal belongings or baggage during Your Trip, up to S$1,000 for laptop and up to S$700 for any article",
     "up to S$700 for any article"),
 };
 
@@ -46,25 +46,35 @@ const medicationDispute: Dispute = {
   advocate_bubble: "The emergency happened on the trip.",
   insurer_bubble: "Daily insulin makes it pre-existing.",
   insurer_question: "My mother takes daily insulin for diabetes. If she has a sudden emergency abroad, is it excluded as a pre-existing condition under clause 7.1?",
-  advocate: verdict("advocate", "covered", [clause("2.1", "Medical expenses overseas", 1, "benefit", C.medical.text, "for an injury or illness that happens during the trip")]),
+  advocate: verdict("advocate", "covered", [clause("2.1", "Medical expenses overseas", 1, "benefit", C.medical.text, "for an injury or illness that happens during the trip")],
+    { reasoning: "The flare-up was a sudden emergency during the trip, and clause 2.1 pays for an illness that happens during the trip." }),
   insurer: verdict("insurer", "not_covered", [C.preExistingExclusion,
-    clause("1.3", "Definitions", 1, "definition", C.preExisting.text, "received medical advice, treatment or medication in the 12 months before the trip started")]),
+    clause("1.3", "Definitions", 1, "definition", C.preExisting.text, "received medical advice, treatment or medication in the 12 months before the trip started")],
+    { reasoning: "She takes insulin every day, so her diabetes is a pre-existing condition under the definition, and clause 7.1 excludes any claim arising from it." }),
 };
 
 const trailDispute: Dispute = {
   advocate_bubble: "You were inside the resort.",
   insurer_bubble: "Between runs isn't a marked trail.",
   insurer_question: "Does snowboarding inside the resort, but between two marked runs, count as \"on marked trails\" under clause 6.1?",
-  advocate: verdict("advocate", "covered", [C.winterSports], { wording_unclear: true }),
-  insurer: verdict("insurer", "not_covered", [C.winterSports], { wording_unclear: true }),
+  advocate: verdict("advocate", "covered", [C.winterSports], {
+    wording_unclear: true, reasoning: "You stayed inside the resort's patrolled area, which a fair reading of \"on marked trails\" includes.",
+  }),
+  insurer: verdict("insurer", "not_covered", [C.winterSports], {
+    wording_unclear: true, reasoning: "The ground between two runs is not itself a marked trail, so clause 6.1 does not cover the fall.",
+  }),
 };
 
 const twoLimitsDispute: Dispute = {
   advocate_bubble: "The clause says S$700.",
   insurer_bubble: "The table says S$600.",
   insurer_question: "Your summary table says S$600 per article on the Plus plan, but Section 19 says S$700. Which limit applies to my claim?",
-  advocate: verdict("advocate", "partial", [C.singlifeBaggage]),
-  insurer: verdict("insurer", "partial", [C.singlifeBaggage]),
+  advocate: verdict("advocate", "partial", [C.singlifeBaggage], {
+    claimed_payout_sgd: 700, reasoning: "Section 19's clause text says S$700 for any article, so the camera is paid up to S$700.",
+  }),
+  insurer: verdict("insurer", "partial", [C.singlifeBaggage], {
+    claimed_payout_sgd: 600, reasoning: "The summary table limits any one article to S$600 on the Plus plan.",
+  }),
 };
 
 export function makeScene(outcome: Outcome, overrides: Partial<Scene> = {}): Scene {

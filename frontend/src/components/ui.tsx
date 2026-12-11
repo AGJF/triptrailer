@@ -40,9 +40,10 @@ type ButtonProps = {
   disabled?: boolean;
   variant?: "primary" | "secondary";
   type?: "button" | "submit";
+  ariaPressed?: boolean;
 };
 
-export function Button({ children, onClick, disabled, variant = "primary", type = "button" }: ButtonProps) {
+export function Button({ children, onClick, disabled, variant = "primary", type = "button", ariaPressed }: ButtonProps) {
   const style =
     variant === "primary"
       ? "bg-ink text-paper hover:bg-white shadow-[0_0_30px_rgb(255_255_255/0.15)]"
@@ -52,6 +53,7 @@ export function Button({ children, onClick, disabled, variant = "primary", type 
       type={type}
       onClick={onClick}
       disabled={disabled}
+      aria-pressed={ariaPressed}
       className={`inline-flex items-center gap-2 rounded-[12px] px-6 py-3 text-base font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${style}`}
     >
       {children}

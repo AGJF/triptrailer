@@ -69,6 +69,15 @@ export function rejectionText(fix: CitationFix | undefined): string {
     : `✗ Quote not in ${clauseName(fix.clause_id)}`;
 }
 
+/**
+ * Splits a clause's full text around its quote so the drawer can highlight it; null when the quote
+ * isn't found word for word (the drawer then shows the quote separately).
+ */
+export function splitAtQuote(text: string, quote: string): [string, string, string] | null {
+  const at = quote ? text.toLowerCase().indexOf(quote.toLowerCase()) : -1;
+  return at === -1 ? null : [text.slice(0, at), text.slice(at, at + quote.length), text.slice(at + quote.length)];
+}
+
 /** Scenes in trip order by day; scenes without a day keep their place after the dated ones. */
 export function scenesByDay(scenes: Scene[]): Scene[] {
   return scenes.map((scene, i) => ({ scene, i }))

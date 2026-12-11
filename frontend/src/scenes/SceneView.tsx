@@ -10,6 +10,8 @@ import { GROUND_Y, SCENE_H, SCENE_W } from "./kit/ids";
 import { Prop, Scale } from "./kit/props";
 import { moneyView } from "./money";
 import { MoneyBar } from "./MoneyBar";
+import { PdfPage } from "./PdfPage";
+import { NO_LINK, type PdfLink } from "../lib/pdf";
 
 /** How long each beat stays before the next one starts, in milliseconds. */
 const BEAT_MS: Record<Beat, number> = {
@@ -24,7 +26,10 @@ const BEAT_MS: Record<Beat, number> = {
  * Plays one scene: its beats appear one after another in a 16:9 frame, with the money, clause
  * and do-now details underneath. With reduced motion, everything is shown at once.
  */
-export function SceneView({ scene, onFinished, freezeAtBeat }: { scene: Scene; onFinished?: () => void; freezeAtBeat?: number }) {
+export function SceneView({ scene, onFinished, freezeAtBeat, pdfLink = () => NO_LINK, onReadMore }: {
+  scene: Scene; onFinished?: () => void; freezeAtBeat?: number;
+  pdfLink?: (page: number) => PdfLink; onReadMore?: (clauseId: string) => void;
+}) {
   const reduced = useReducedMotion();
   const beats = useMemo(() => beatsFor(scene), [scene]);
   const [shownCount, setShownCount] = useState(freezeAtBeat ?? (reduced ? beats.length : 1));
@@ -149,15 +154,15 @@ export function SceneView({ scene, onFinished, freezeAtBeat }: { scene: Scene; o
         {scene.outcome === "disputed" ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Reveal when={shown("advocate_argues") && !!advocateQuote}>
-              {advocateQuote && <PolicyQuote clause={advocateQuote} who="Advocate relies on" tone="border-primary" />}
+              {advocateQuote && <PolicyQuote clause={advocateQuote} who="Advocate relies on" tone="border-primary" link={pdfLink(advocateQuote.page)} />}
             </Reveal>
             <Reveal when={shown("insurer_argues") && !!insurerQuote}>
-              {insurerQuote && <PolicyQuote clause={insurerQuote} who="Insurer relies on" tone="border-notcovered/70" />}
+              {insurerQuote && <PolicyQuote clause={insurerQuote} who="Insurer relies on" tone="border-notcovered/70" link={pdfLink(insurerQuote.page)} />}
             </Reveal>
           </div>
         ) : (
           <Reveal when={shown("clause_highlight") && mainClause !== undefined}>
-            {mainClause && <PolicyQuote clause={mainClause} />}
+            {mainClause && <PolicyQuote clause={mainClause} link={pdfLink(mainClause.page)} />}
           </Reveal>
         )}
         <Reveal when={hasMoney && (shown("money") || shown("reason") || (debate && shown("outcome_label")))}>
@@ -176,7 +181,7 @@ export function SceneView({ scene, onFinished, freezeAtBeat }: { scene: Scene; o
           <div className="flex flex-wrap gap-2">
             {clauses.map((clause) => (
               <ClauseChip key={clause.id} title={clauseTitle(clause)} section={isDefinition(clause) ? undefined : clause.section}
-                page={clause.page} />
+                page={clause.page} onOpen={onReadMore && (() => onReadMore(clause.id))} />
             ))}
           </div>
         </Reveal>
@@ -204,12 +209,12 @@ function CheckerNote({ state, rejected, retrying, verified, centred }: {
 }
 
 /** The clause the debate is about, as a page from the policy with the quoted words highlighted. */
-function PolicyQuote({ clause, who, tone = "border-line" }: { clause: ClauseRef; who?: string; tone?: string }) {
+function PolicyQuote({ clause, who, tone = "border-line", link }: { clause: ClauseRef; who?: string; tone?: string; link: PdfLink }) {
   return (
     <figure className={`h-full rounded-[16px] border bg-panel px-4 py-3 ${tone}`}>
       {who && <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted">{who}</p>}
       <figcaption className="text-sm text-muted">
-        <span aria-hidden>📄</span> <span className="font-semibold text-gold">{clauseTitle(clause)}</span> · PDF page {clause.page}
+        <span aria-hidden>📄</span> <span className="font-semibold text-gold">{clauseTitle(clause)}</span> · <PdfPage page={clause.page} link={link} />
       </figcaption>
       <blockquote className="mt-2 text-base text-ink">
         “<mark className="rounded-[4px] bg-gold/20 px-1 text-ink">{shortQuote(clause.quote, 160)}</mark>”

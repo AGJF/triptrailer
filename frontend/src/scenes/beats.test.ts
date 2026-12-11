@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Outcome } from "../lib/types";
-import { beatsFor, pausesAutoplay } from "./beats";
+import { beatsFor, pauseHint, pausesAutoplay } from "./beats";
 import { FIXTURES, makeScene } from "./fixtures";
 
 const ALL_OUTCOMES: Outcome[] = ["covered", "partial", "not_covered", "depends", "disputed", "vague", "unverified", "incomplete"];
@@ -60,5 +60,13 @@ describe("pausesAutoplay (D25)", () => {
   it("waits on scenes that ask the user to act, and keeps playing clear answers", () => {
     const paused = ALL_OUTCOMES.filter((o) => pausesAutoplay(makeScene(o)));
     expect(paused).toEqual(["depends", "disputed", "vague"]);
+  });
+});
+
+describe("pauseHint", () => {
+  it("asks for the insurer question on debates and for the user's answer on depends", () => {
+    expect(pauseHint("disputed")).toBe("Your turn: ask the insurer the question above");
+    expect(pauseHint("vague")).toBe("Your turn: ask the insurer the question above");
+    expect(pauseHint("depends")).toBe("Your turn: answer the question above");
   });
 });
