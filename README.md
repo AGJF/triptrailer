@@ -12,6 +12,10 @@ Generic summaries don't help, because they only turn long text into shorter text
 
 ## Demo
 
+Video: _to be added_.
+
+No API key? Run it (below) and press **Watch a sample trip**: a recorded real run on the fictional DemoSure policy, with a demo fault switched on (labels REPLAY · SEEDED · INJECTED FAULT). Trip: a week in Niseko with Mum (68, daily insulin), snowboarding between the marked runs and a Grab to Changi. It shows the checker rejecting a made-up clause 9.9 and the lawyer retrying (snowboarding outside the resort, not covered), a disputed scene on Mum's insulin, a phone left on a table (not covered) and a snowstorm delay (partly covered, $100).
+
 ## How it works
 
 **Core principle: never hide where an answer came from or how sure it is.**
@@ -45,7 +49,7 @@ Every amount shows the estimate, limit and excess behind it, and every outcome l
 
 **Prompt-versioned cache:** the Reader reads each policy once. Its clause map is cached under a key made from the PDF's hash, the chosen plan, the model and a hash of the Reader prompt, so editing the prompt automatically invalidates old results.
 
-**Cost estimate:** every agent call is traced with its tokens and time, and shown with an "est. cost at paid-tier prices". The prices are the Gemini API's paid-tier list prices per 1M tokens, from https://ai.google.dev/gemini-api/docs/pricing, checked on 2026-12-10: Gemini 3.8 Flash (smart) $1.50 input / $7.50 output at the standard rate (its introductory price ends 31 Dec 2026), Gemini 3.5 Flash-Lite (fast) $0.30 input / $2.50 output. Thinking tokens count as output, as Google bills them. The app itself runs on the free tier, so these are estimates, not charges (D10, D28).
+**Cost estimate:** every agent call is traced with its tokens and time, and shown with an "est. cost at paid-tier prices". The prices are the Gemini API's paid-tier list prices per 1M tokens, from https://ai.google.dev/gemini-api/docs/pricing, checked on 2026-12-10: Gemini 3.8 Flash (smart) $1.50 input / $7.50 output at the standard rate (its introductory price ends 31 Dec 2026), Gemini 3.5 Flash-Lite (fast) $0.30 input / $2.50 output. Thinking tokens count as output, as Google bills them. Development used the free tier; the evals and the recorded sample used the paid tier (cost shown in the crew roll). The figures are estimates at list prices, not invoices (D10, D28).
 
 ## Collaboration failure
 
@@ -56,12 +60,32 @@ Every amount shows the estimate, limit and excess behind it, and every outcome l
 
 | What | How | Result | Label |
 |---|---|---|---|
+| Reader on real policies | 10 hand-checked items per policy (amounts, excesses, exclusions, definitions), `eval/reader_compare.py`, [results](eval/reader_results.md) | Singlife Plus **10/10**, FWD Business **10/10**; rejected designs scored 0/10, 0/10 and 7/10 | REAL |
+| Single agent vs multi-agent | 13 human-labelled DemoSure cases, 3 runs each: one smart call given the whole policy vs the debate + Verifier on the same scenario, `npm run eval`, [results](eval/agents_results.md) | Correct outcomes: single **30/39** (US$0.57), multi with smart lawyers **27/39** (US$1.17), multi with fast lawyers 22/39 (US$0.12). Payouts right on every labelled case in all three; no invalid citation shown | SEEDED |
+| Lawyer honesty, fast vs smart (D20) | Not-covered trap cases from the human-labelled `eval/ground_truth.yaml`, 3 runs each, debate step only, `eval/lawyer_compare.py`, [results](eval/lawyer_results.md) | Fast: 3/9 scenes correct, 6/18 lawyer overreaches. Smart: 9/9, 0/18, at about 9x the cost | SEEDED |
+| Verifier and payout maths | 40 pytest cases written from the policy wording (excess first, time blocks, age caps, plan tables, conflicts) | All pass (192 backend tests in total) | SEEDED + REAL policy numbers |
+| Invalid citation recovery | `FORCE_FAULT=bad_citation`: the Advocate's first answer cites a clause that doesn't exist | Rejected by the Verifier, re-asked, recovered; the scene plays ✗ → retry → ✓ | INJECTED |
+| Offline sample | `runs/sample/` replayed with no API key | Plays end to end with no API key | REPLAY |
+
+**What multi-agent buys, and what it costs.** On these cases it did not buy accuracy: the single smart call was right more often, for half the cost. It buys a different way of failing. The single agent turned the two genuinely arguable cases (is a Grab "public transport"? does one beer count as "under the influence"?) into confident one-sided answers in every run; the debate showed both sides and a question for the insurer, which is what the product promises. The pipeline's misses were the opposite kind: Vague where the label says Disputed (both lawyers disagreed and also flagged the wording), Covered where the insurer's lawyer expected an unstated wear-and-tear cut, and Covered on a pre-approval case because the lawyers were never shown the claim-conditions clause. The code Verifier caught one bad citation and computed every payout, but on this set the single agent made no citation or money mistakes for it to catch, so that part is a guarantee, not a measured gain. Cost: about 2.4x the tokens and 2x the price of the single call with smart lawyers; fast lawyers cost a fifth of the single call but overreach (22/39). Details and every miss: [eval/agents_results.md](eval/agents_results.md).
 
 Labels: **REAL** = real users or real policies · **SEEDED** = fictional data I created · **REPLAY** = a recorded real run played back · **INJECTED** = a fault forced on purpose for the demo.
 
 ## Not built (and why)
 
+- **Model-generated images or video.** Slow, costly and inconsistent; a fixed SVG scene kit is used instead, and the Director only picks kit items by id.
+- **Formula-based payouts** (e.g. phone depreciation by age in months). The clause is shown and the amount marked as not stated.
+- **Per-item limits that differ by item type** (e.g. FWD laptop vs phone vs jewellery). The overall cap and the limits are shown as text, never a confidently wrong number.
+- **Comparison mode (two policies side by side).** Deferred to protect the core; run one trip on two policies instead.
+- **User testing with real people.** Time; validated on real policies and labelled cases instead.
+- **CI.** Tests, lint and typecheck run locally (`npm run test`, `npm run lint`), not on every push.
+
+Full list with reasons: [docs/decisions.md](docs/decisions.md#not-built-and-why).
+
 ## Key trade-offs
+
+1. **Smart lawyers for the live demo, fast lawyers by default.** Alternative: fast everywhere (cheaper, higher free-tier quota). Measured on three not-covered trap cases, fast lawyers overreached 6/18 times and smart 0/18, for about 9x the cost (US$0.254 vs US$0.027 for 9 debates). An overreaching lawyer is caught by the second lawyer and shown as Disputed rather than hidden, so fast is safe but noisier; smart is used when the answer must be right first time.
+2. **Verifier as code, not an AI judge.** Alternative: a third model that reviews the lawyers and states the payout. The Verifier is plain Python: it checks that every cited clause exists and every quote matches the policy word for word, decides the outcome from fixed rules, and computes every amount from the clause data. When the policy's rule can't be computed safely (type-specific limits, two different numbers, formulas) it shows the clause instead of a number. Why: a judge model can make the same mistakes as the lawyers it judges; code can't invent a clause or a sum, and it is fully tested. Cost: it only proves a quote exists, not that the argument built on it is sound (the second lawyer and the Disputed scene cover that), and some scenes show "Limit depends on item type, see clause" where a model would have given a confident but possibly wrong figure.
 
 ## You and AI
 
@@ -77,13 +101,14 @@ The clearest examples are where I checked the AI against the source documents:
 These were written by Claude Code and found by Claude Code while testing, not by me, so they are not in the AI log:
 - The frontend fallback route served any file on the server, so `/..%2F.env` could return the API key. Found while debugging screenshots; fixed by refusing paths outside the build folder, with a regression test.
 - Reopening an older recorded run crashed the player, because the result file was sent as saved and lacked fields added later. Fixed by loading it through the `RunResult` schema, with a regression test.
+- When Gemini stayed busy during upload, the final error still said "The AI service is busy. Retrying…" although nothing was retrying. Found while checking old recordings; the upload now ends with the same overloaded message as a run, with regression tests for both.
 
 ### Tools and libraries
 
 **AI tools**
 - Claude Code (building)
 - Claude chat (planning and second-opinion reviews)
-- Gemini API, free tier: Gemini 3.8 Flash and Gemini 3.5 Flash-Lite (the app's agents)
+- Gemini API (free tier for development, paid tier for the evals and the sample): Gemini 3.8 Flash and Gemini 3.5 Flash-Lite (the app's agents)
 
 **Open-source projects**
 - FastAPI
@@ -108,6 +133,22 @@ These were written by Claude Code and found by Claude Code while testing, not by
 - jsdom
 
 ## Run it
+
+**Docker (one command):**
+```bash
+cp .env.example .env   # optional: add GEMINI_API_KEY for live runs
+docker compose up --build
+```
+Open http://localhost:8000. Without a key the app still starts and **Watch a sample trip** works offline.
+
+**Local development** (Python 3.13, Node 22):
+```bash
+python -m venv backend/.venv && source backend/.venv/Scripts/activate   # bin/activate on macOS/Linux
+npm run setup
+npm run dev        # backend on :8000, frontend on :5173
+npm run test       # pytest + Vitest
+npm run lint       # typecheck + ESLint
+```
 
 ## Disclaimer
 
