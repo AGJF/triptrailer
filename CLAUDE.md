@@ -131,6 +131,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
 - Player controls: next/back, scene dots, autoplay (pauses on disputed, vague and depends scenes, which ask the user to act; D25), arrow keys.
   - The pause hint fits the outcome: "Your turn: ask the insurer the question above" (disputed, vague) or "Your turn: answer the question above" (depends).
   - Keys: ← → change scene (ignored while the drawer is open), Space toggles autoplay (ignored when a button, link or field has focus), Esc closes the drawer.
+- End credits follow the last scene ("Roll credits →", or autoplay after the last scene): coverage counts per outcome, gaps (partly covered and not covered, with the Verifier's amounts only), questions for the insurer (disputed and vague only, each with the lawyers' deciding clauses, plus "Copy all questions"), the merged claim checklist, and the crew roll from the trace (model, calls, tokens, seconds per role; cached roles say "From the cache"; backup models are labelled; the Verifier is "Code, no AI"). Then "Watch again", "New trailer" and the disclaimer.
 
 ## Scene kit scope (build in this order)
 1. Minimal kit first: 2 backgrounds (generic travel/city, generic indoor), traveller with 3 poses (standing, hurt/worried, happy), simple advocate and insurer figures, checker, scale and magnifier props, all callouts.
