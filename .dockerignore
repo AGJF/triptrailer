@@ -1,0 +1,12 @@
+.git
+.env
+**/node_modules
+**/.venv
+**/__pycache__
+frontend/dist
+cache
+runs/*
+!runs/sample
+data/policies
+Build_Guide_TripTrailer.md
+*.mp4

@@ -1,0 +1,9 @@
+services:
+  triptrailer:
+    build: .
+    ports:
+      - "8000:8000"
+    # Without .env (no API key) the app still starts and the recorded sample plays.
+    env_file:
+      - path: .env
+        required: false
