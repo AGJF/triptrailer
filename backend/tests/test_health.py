@@ -18,7 +18,7 @@ def test_health_gives_the_demosure_hash_and_serves_its_pdf(tmp_path):
     client = TestClient(create_app(settings=make_settings(), sample_dir=tmp_path, cache_dir=tmp_path))
     expected = hashlib.sha256(DEMOSURE_PDF.read_bytes()).hexdigest()
     assert client.get("/api/health").json()["sample_pdf_sha256"] == expected
-    pdf = client.get("/api/sample-policy.pdf")
+    pdf = client.get("/api/sample/policy.pdf")
     assert pdf.status_code == 200
     assert pdf.headers["content-type"] == "application/pdf"
     assert hashlib.sha256(pdf.content).hexdigest() == expected

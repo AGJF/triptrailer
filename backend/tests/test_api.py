@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app.llm import FakeLLM, LLMClient
+from app.llm import OVERLOADED_MESSAGE, FakeLLM, LLMClient, TransientError
 from app.main import create_app
 from app.runs import RunStore
 from tests.test_llm import make_settings
@@ -175,3 +175,27 @@ def test_frontend_fallback_never_serves_files_outside_the_build(tmp_path, monkey
             response = client.get(url)
             assert "secret" not in response.text, url
         assert "app" in client.get("/anything").text
+
+
+def test_upload_when_the_ai_stays_busy_gives_the_final_overloaded_message(tmp_path):
+    settings = dataclasses.replace(make_settings(), api_key="test-key")
+    factory = lambda s: LLMClient(s, FakeLLM(responder=lambda *_: TransientError("503")), sleep=_no_sleep)  # noqa: E731
+    app = create_app(settings=settings, client_factory=factory, store=RunStore(tmp_path / "runs"),
+                     sample_dir=tmp_path / "sample", cache_dir=tmp_path / "cache")
+    with TestClient(app) as client:
+        response = upload_demosure(client)
+    assert response.status_code == 502
+    assert response.json()["detail"]["message"] == OVERLOADED_MESSAGE
+    assert "Retrying" not in response.json()["detail"]["message"]
+
+
+def test_health_reports_the_recorded_samples_own_labels(tmp_path):
+    sample = tmp_path / "sample"
+    sample.mkdir()
+    (sample / "events.jsonl").write_text("{}\n", encoding="utf-8")
+    result = json.loads((Path(__file__).resolve().parents[2] / "runs" / "sample" / "result.json").read_text(encoding="utf-8"))
+    result["labels"] = {"mode": "live", "source": "seeded", "injected": True}
+    (sample / "result.json").write_text(json.dumps(result), encoding="utf-8")
+    with make_api(tmp_path) as client:
+        labels = client.get("/api/health").json()["sample_labels"]
+    assert labels == {"mode": "replay", "source": "seeded", "injected": True}

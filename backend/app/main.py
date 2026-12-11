@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.agents.reader import CACHE_DIR, NotTravelPolicy, detect_plans
-from app.llm import LLMClient, LLMError, make_provider
+from app.llm import OVERLOADED_MESSAGE, LLMClient, LLMError, TransientError, make_provider
 from app.pdf import PdfError, extract_pages
 from app.pipeline import run_pipeline
 from app.runs import SAMPLE_DIR, RunStore, load_recording, replay, stream
@@ -55,17 +55,18 @@ def create_app(
         if not settings.has_api_key:
             raise HTTPException(503, {"error": "NoApiKey", "message": NO_KEY_MESSAGE})
 
+    def sample_labels() -> dict | None:
+        """The recorded sample's own labels (as a replay), so the badges are right before its result arrives."""
+        result = sample_dir / "result.json"
+        if not result.exists():
+            return None
+        labels = RunResult.model_validate_json(result.read_text(encoding="utf-8")).labels
+        return labels.model_copy(update={"mode": "replay"}).model_dump()
+
     @app.get("/api/health")
     def health() -> dict:
         return {"status": "ok", "live": settings.has_api_key, "sample": (sample_dir / "events.jsonl").exists(),
-                "sample_pdf_sha256": demosure_hash or None}
-
-    @app.get("/api/sample-policy.pdf")
-    def sample_policy() -> FileResponse:
-        """The fictional DemoSure policy, so a run of it can link to its PDF pages."""
-        if not DEMOSURE_PDF.exists():
-            raise HTTPException(404, {"error": "NoSamplePolicy", "message": "The sample policy is missing."})
-        return FileResponse(DEMOSURE_PDF, media_type="application/pdf")
+                "sample_pdf_sha256": demosure_hash or None, "sample_labels": sample_labels()}
 
     @app.post("/api/uploads")
     async def upload(pdf: UploadFile = File(...)) -> dict:
@@ -82,7 +83,9 @@ def create_app(
         except NotTravelPolicy as exc:
             raise HTTPException(422, {"error": "NotTravelPolicy", "message": exc.user_message}) from exc
         except LLMError as exc:
-            raise HTTPException(502, {"error": type(exc).__name__, "message": exc.user_message}) from exc
+            # Retries are over by now, so a busy service gets the final message, not "Retrying…".
+            message = OVERLOADED_MESSAGE if isinstance(exc, TransientError) else exc.user_message
+            raise HTTPException(502, {"error": type(exc).__name__, "message": message}) from exc
         upload_id = uuid.uuid4().hex[:12]
         uploads[upload_id] = {"pdf": data, "plans": plans.plans, "table_pages": plans.table_pages,
                               "trace": list(client.trace.entries)}
@@ -161,7 +164,7 @@ def create_app(
 
     @app.get("/api/sample/policy.pdf")
     def sample_policy() -> FileResponse:
-        """The fictional DemoSure policy, so clause links work in the sample replay."""
+        """The fictional DemoSure policy, so clause links work for any run of it (D32)."""
         if not DEMOSURE_PDF.exists():
             raise HTTPException(404, {"error": "NoSamplePolicy", "message": "The sample policy is not available."})
         return FileResponse(DEMOSURE_PDF, media_type="application/pdf")

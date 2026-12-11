@@ -25,7 +25,9 @@ const SAMPLE_LABELS: RunLabels = { mode: "replay", source: "seeded", injected: f
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>(() => (devParam("run") ? { name: "loading" } : { name: "landing" }));
-  const [health, setHealth] = useState<{ live: boolean | null; sample: boolean | null; sample_pdf_sha256?: string | null }>(
+  const [health, setHealth] = useState<{
+    live: boolean | null; sample: boolean | null; sample_pdf_sha256?: string | null; sample_labels?: RunLabels | null;
+  }>(
     { live: null, sample: null });
   // The uploaded PDF stays in this browser only (it is never saved on the server), so the player can open its pages.
   const [uploaded, setUploaded] = useState<PdfSources["uploaded"]>(null);
@@ -60,7 +62,8 @@ export default function App() {
   }, []);
 
   const home = () => setScreen({ name: "landing" });
-  const watchSample = () => setScreen({ name: "processing", source: { sample: true }, labels: SAMPLE_LABELS });
+  const watchSample = () =>
+    setScreen({ name: "processing", source: { sample: true }, labels: health.sample_labels ?? SAMPLE_LABELS });
   const labels =
     screen.name === "processing" ? screen.labels
       : screen.name === "movie" || screen.name === "credits" ? screen.result.labels : undefined;

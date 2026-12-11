@@ -6,7 +6,7 @@ from pathlib import Path
 
 from app.agents.lawyers import clauses_for, format_clause, policy_has_add_ons, trip_for_lawyers
 from app.agents.scriptwriter import write_scenarios
-from app.llm import FakeLLM, LLMClient, TransientError
+from app.llm import OVERLOADED_MESSAGE, FakeLLM, LLMClient, TransientError
 from app.pipeline import run_pipeline
 from app.prompt_loader import load_prompt
 from app.schemas import ClauseMap, Scenario, TripProfile
@@ -297,3 +297,10 @@ def test_a_busy_model_shows_retrying_then_the_run_carries_on(tmp_path):
     assert busy[0]["stage"] == "trip_parser"
     assert busy[0]["message"] == "Gemini is busy right now, retrying…"
     assert events[-1]["type"] == "done"
+
+
+def test_a_run_that_stays_busy_ends_with_the_overloaded_message(tmp_path):
+    client = LLMClient(make_settings(), FakeLLM(responder=lambda *_: TransientError("503")), sleep=_no_sleep)
+    events = asyncio.run(_collect(run_pipeline(client, DEMOSURE.read_bytes(), "", "Skiing in Niseko", cache_dir=tmp_path)))
+    assert events[-1]["type"] == "error"
+    assert events[-1]["message"] == OVERLOADED_MESSAGE

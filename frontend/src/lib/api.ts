@@ -19,7 +19,9 @@ async function readError(response: Response): Promise<ApiError> {
   }
 }
 
-export async function getHealth(): Promise<{ live: boolean; sample: boolean; sample_pdf_sha256: string | null }> {
+export async function getHealth(): Promise<{
+  live: boolean; sample: boolean; sample_pdf_sha256: string | null; sample_labels: RunLabels | null;
+}> {
   const response = await fetch("/api/health");
   if (!response.ok) throw new ApiError("Offline", "The TripTrailer server isn't reachable.");
   return response.json();

@@ -2,11 +2,11 @@
 export interface PdfSources {
   /** The file uploaded in this browser session, as an object URL, with its SHA-256. */
   uploaded: { url: string; sha256: string } | null;
-  /** SHA-256 of the committed DemoSure PDF, served at /api/sample-policy.pdf. */
+  /** SHA-256 of the committed DemoSure PDF, served at /api/sample/policy.pdf. */
   sampleSha256: string | null;
 }
 
-export const SAMPLE_PDF_URL = "/api/sample-policy.pdf";
+export const SAMPLE_PDF_URL = "/api/sample/policy.pdf";
 
 /** A PDF page as the player shows it: a link, or plain text with an optional note saying why there is no link. */
 export interface PdfLink {
