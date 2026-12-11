@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FIXTURES, makeResult } from "../scenes/fixtures";
 import { Movie } from "./Movie";
 
@@ -81,5 +81,17 @@ describe("read more drawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Read more" }));
     expect(screen.getByText("Citations the checker rejected")).toBeTruthy();
     expect(screen.getByText(/— not in your policy|Quote not in/)).toBeTruthy();
+  });
+});
+
+describe("rolling the credits", () => {
+  it("offers Roll credits on the last scene", () => {
+    const onCredits = vi.fn();
+    render(<Movie result={result} onCredits={onCredits} />);
+    expect(screen.queryByRole("button", { name: "Roll credits →" })).toBeNull();
+    press("ArrowRight");
+    press("ArrowRight");
+    fireEvent.click(screen.getByRole("button", { name: "Roll credits →" }));
+    expect(onCredits).toHaveBeenCalledOnce();
   });
 });

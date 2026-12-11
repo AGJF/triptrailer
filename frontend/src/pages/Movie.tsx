@@ -19,11 +19,11 @@ const PRESSABLE = new Set(["BUTTON", "A", "SUMMARY"]);
 
 /**
  * The premiere: plays the run's scenes one at a time, in trip order. Autoplay moves on after each
- * scene and stops on scenes that ask the user to act (D25). Keys: ← → change scene, Space toggles
+ * scene, stops on scenes that ask the user to act (D25), and rolls the credits after the last one. Keys: ← → change scene, Space toggles
  * autoplay, Esc closes the drawer.
  */
-export function Movie({ result, startAt = 0, freezeAtBeat, pdfLink = () => NO_LINK }: {
-  result: RunResult; startAt?: number; freezeAtBeat?: number; pdfLink?: (page: number) => PdfLink;
+export function Movie({ result, startAt = 0, freezeAtBeat, pdfLink = () => NO_LINK, onCredits }: {
+  result: RunResult; startAt?: number; freezeAtBeat?: number; pdfLink?: (page: number) => PdfLink; onCredits?: () => void;
 }) {
   const reduced = useReducedMotion();
   const scenes = useMemo(() => scenesByDay(result.scenes), [result.scenes]);
@@ -54,16 +54,17 @@ export function Movie({ result, startAt = 0, freezeAtBeat, pdfLink = () => NO_LI
     if (pausesAutoplay(scenes[index])) {
       setAutoplay(false);
       setPausedAt(index);
-    } else if (index === last) {
+    } else if (index === last && !onCredits) {
       setAutoplay(false);
     }
-  }, [index, last, scenes]);
+  }, [index, last, scenes, onCredits]);
 
   useEffect(() => {
-    if (!autoplay || finishedAt !== index || drawer || index === last) return;
-    const timer = setTimeout(() => go(index + 1), HOLD_MS);
+    if (!autoplay || finishedAt !== index || drawer) return;
+    if (index === last && !onCredits) return;
+    const timer = setTimeout(() => (index === last ? onCredits?.() : go(index + 1)), HOLD_MS);
     return () => clearTimeout(timer);
-  }, [autoplay, finishedAt, index, drawer, last, go]);
+  }, [autoplay, finishedAt, index, drawer, last, go, onCredits]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -114,7 +115,9 @@ export function Movie({ result, startAt = 0, freezeAtBeat, pdfLink = () => NO_LI
             </li>
           ))}
         </ol>
-        <Button onClick={() => go(index + 1)} disabled={index === last}>Next →</Button>
+        {index === last && onCredits
+          ? <Button onClick={onCredits}>Roll credits →</Button>
+          : <Button onClick={() => go(index + 1)} disabled={index === last}>Next →</Button>}
       </nav>
       <p className="mt-3 text-center text-sm text-muted">← → change scene · Space plays or pauses</p>
 

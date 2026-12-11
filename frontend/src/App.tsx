@@ -6,6 +6,7 @@ import { getHealth, getRunResult, startRun } from "./lib/api";
 import { pdfHref, sha256Hex, type PdfSources } from "./lib/pdf";
 import type { RunLabels, RunResult, Upload } from "./lib/types";
 import { Landing } from "./pages/Landing";
+import { Credits } from "./pages/Credits";
 import { Movie } from "./pages/Movie";
 import { Processing } from "./pages/Processing";
 import { Trip } from "./pages/Trip";
@@ -17,7 +18,8 @@ type Screen =
   | { name: "upload" }
   | { name: "trip"; upload: Upload; plan: string; planAssumed: boolean }
   | { name: "processing"; source: { runId: string } | { sample: true }; labels: RunLabels }
-  | { name: "movie"; result: RunResult };
+  | { name: "movie"; result: RunResult }
+  | { name: "credits"; result: RunResult };
 
 const SAMPLE_LABELS: RunLabels = { mode: "replay", source: "seeded", injected: false };
 
@@ -50,7 +52,8 @@ export default function App() {
       ? import("./scenes/fixtures").then((m) =>
         m.makeResult(Object.entries(m.FIXTURES).map(([name, scene]) => ({ ...scene, scenario_id: name }))))
       : runId ? getRunResult(runId) : null;
-    load?.then((result) => setScreen({ name: "movie", result })).catch(() => setScreen({ name: "landing" }));
+    const opening: "movie" | "credits" = devParam("credits") !== null ? "credits" : "movie";
+    load?.then((result) => setScreen(opening === "credits" ? { name: "credits", result } : { name: "movie", result })).catch(() => setScreen({ name: "landing" }));
     return () => {
       if (uploadedUrl.current) URL.revokeObjectURL(uploadedUrl.current);
     };
@@ -59,7 +62,8 @@ export default function App() {
   const home = () => setScreen({ name: "landing" });
   const watchSample = () => setScreen({ name: "processing", source: { sample: true }, labels: SAMPLE_LABELS });
   const labels =
-    screen.name === "processing" ? screen.labels : screen.name === "movie" ? screen.result.labels : undefined;
+    screen.name === "processing" ? screen.labels
+      : screen.name === "movie" || screen.name === "credits" ? screen.result.labels : undefined;
 
   return (
     <div className="grain min-h-screen">
@@ -107,7 +111,13 @@ export default function App() {
         )}
         {screen.name === "movie" && (
           <Movie key="movie" result={screen.result} startAt={devNumber("scene") - 1} freezeAtBeat={devNumber("beat") || undefined}
-            pdfLink={(page) => pdfHref(page, screen.result.pdf_sha256, { uploaded, sampleSha256: health.sample_pdf_sha256 ?? null })} />
+            pdfLink={(page) => pdfHref(page, screen.result.pdf_sha256, { uploaded, sampleSha256: health.sample_pdf_sha256 ?? null })}
+            onCredits={() => setScreen({ name: "credits", result: screen.result })} />
+        )}
+        {screen.name === "credits" && (
+          <Credits key="credits" result={screen.result}
+            onWatchAgain={() => setScreen({ name: "movie", result: screen.result })}
+            onNewTrailer={() => setScreen({ name: "upload" })} />
         )}
       </AnimatePresence>
     </div>
@@ -116,7 +126,7 @@ export default function App() {
 
 /**
  * Development-only URL parameters for reviewing the player: ?run=<id> opens a recorded run,
- * &scene=<n> starts at scene n, &beat=<n> freezes the scene after its first n beats.
+ * &scene=<n> starts at scene n, &beat=<n> freezes the scene after its first n beats, &credits opens the end credits.
  */
 function devParam(name: string): string | null {
   return import.meta.env.DEV ? new URLSearchParams(window.location.search).get(name) : null;
