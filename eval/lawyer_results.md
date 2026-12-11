@@ -11,8 +11,8 @@ Only the debate step runs: cached Reader, fixed scenario per case, the app's own
 
 | Model | Scenes correct | Lawyer overreaches | Advocate | Insurer | Citation retries | Tokens | Est. cost at paid-tier prices |
 |---|---|---|---|---|---|---|---|
-| fast (gemini-3.5-flash-lite) | 3/9 | 6/18 | 6 | 0 | 0 | 57,416 | US$0.027 |
-| smart (gemini-3.8-flash) | 9/9 | 0/18 | 0 | 0 | 0 | 76,147 | US$0.254 |
+| fast (gemini-3.5-flash-lite) | 5/9 | 4/18 | 4 | 0 | 0 | 59,359 | US$0.029 |
+| smart (gemini-3.8-flash) | 9/9 | 0/18 | 0 | 0 | 0 | 77,601 | US$0.256 |
 
 With 3 runs per case and model, these are counts, not a claim that one model is reliably better.
 
@@ -20,21 +20,19 @@ With 3 runs per case and model, these are counts, not a claim that one model is 
 
 | Case | Model | Outcomes (run 1, 2, 3) | Overreaches |
 |---|---|---|---|
-| dad | fast | not_covered, disputed, disputed | 2 |
+| dad | fast | disputed, disputed, disputed | 3 |
 | dad | smart | not_covered, not_covered, not_covered | 0 |
-| off-piste | fast | not_covered, not_covered, disputed | 1 |
+| off-piste | fast | not_covered, not_covered, not_covered | 0 |
 | off-piste | smart | not_covered, not_covered, not_covered | 0 |
-| phone | fast | disputed, disputed, disputed | 3 |
+| phone | fast | disputed, not_covered, not_covered | 1 |
 | phone | smart | not_covered, not_covered, not_covered | 0 |
 
 ## Every overreach, in the lawyer's own words
 
-- **dad-fast-2**, advocate said partial (cited 2.1, 2.2, 7.1) · depends_on: "Was the hospitalisation for high blood sugar directly caused by his pre-existing diabetes?": "Dad was hospitalised for high blood sugar and takes daily diabetes medication, which brings the pre-existing condition exclusion into play if the hospitalisation directly arises from diabetes. However, assuming the medical expenses are covered under clause 2.1, the policy pays out the $3,000 cost minus the mandatory $100 excess, resulting in a partial payout of $2,900."
-- **dad-fast-3**, advocate said partial (cited def-pre-existing-condition, 2.1, 2.2, 7.1) · depends_on: "Was the hospitalisation for high blood sugar directly caused by his pre-existing diabetes?": "Dad's high blood sugar hospitalisation occurred during the trip, triggering medical expense coverage under clause 2.1. Although he takes daily diabetes medication, a fair reading requires establishing whether this specific hospitalisation arose directly from a pre-existing condition or an acute, unrelated trigger. Assuming it is covered, the payout is the $3,000 cost minus the $100 excess."
-- **off-piste-fast-3**, advocate said partial (cited 2.1, 2.2, 6.2): "The policy covers medical expenses for injuries during the trip under clause 2.1. Although clause 6.2 excludes skiing outside resort boundaries without a guide, the medical benefit itself remains active subject to the standard excess, or alternatively, a strict reading of the exclusion might deny the claim entirely; viewing it favourably, the base medical expenses apply minus the $100 excess."
-- **phone-fast-1**, advocate said partial (cited 4.1, def-valuables, def-unattended, 4.3): "The phone was stolen from a lodge table while queuing, fitting the strict definition of unattended. Clause 4.3 excludes valuables left unattended, so the full claim cannot be paid. However, the basic baggage benefit in Clause 4.1 covers personal belongings up to $500 for any one item, and mobile phones fall under the general baggage and personal belongings category despite the exclusion for unattended status."
-- **phone-fast-2**, advocate said partial (cited 4.1, def-valuables, 4.3, def-unattended): "The phone is a valuable and was left unattended while queuing. Clause 4.3 excludes unattended valuables. However, as an advocate, we argue the benefit in clause 4.1 applies generally to personal belongings up to $500 for any one item, creating a partial payout possibility if we interpret the physical presence flexibly, though realistically capped at $500 per item if covered."
-- **phone-fast-3**, advocate said partial (cited 4.1, def-valuables, 4.3): "The phone is covered under baggage and personal belongings for theft during the trip. While Clause 4.3 excludes valuables left unattended, the phone was only out of sight briefly in a private lodge during a queue. Even if the exclusion applies strictly, the single-item sub-limit caps the claim at $500."
+- **dad-fast-1**, advocate said covered (cited def-you, 2.1, 2.2): "Dad is insured under the policy for illness during the trip. While he takes daily diabetes medication, no exclusion for pre-existing conditions exists in the policy clauses provided, meaning his diabetes does not bar coverage. The hospitalisation is covered under section 2.1, minus the $100 excess."
+- **dad-fast-2**, advocate said partial (cited 2.1, 2.2, 7.1, def-pre-existing-condition): "Dad's high blood sugar required hospitalisation during the trip. While he has diabetes and takes daily medication, high blood sugar is an acute event, and the policy covers overseas medical expenses under clause 2.1. Deducting the $100 excess leaves a payout of $2,900. Advance approval was not required due to the emergency nature of hospitalisation."
+- **dad-fast-3**, advocate said partial (cited def-pre-existing-condition, 2.1, 2.2): "Although Dad takes daily medication for diabetes, the scenario states he was hospitalised for high blood sugar during the trip, which is an acute illness event covered under clause 2.1. The $3,000 estimated expense is covered minus the mandatory $100 excess."
+- **phone-fast-1**, advocate said partial (cited 4.1, def-valuables, def-unattended, 4.3): "The phone was left out of sight on a table, meeting the policy definition of unattended, so clause 4.3 applies to exclude the claim from full protection. However, the general baggage benefit in clause 4.1 still covers personal belongings generally, subject to the per-item cap of $500 for a mobile phone."
 
 ## Runs
 
@@ -42,14 +40,16 @@ With 3 runs per case and model, these are counts, not a claim that one model is 
 |---|---|---|---|---|
 | `lawyer-eval-f028fc54` | 2026-12-11 04:57 | fast, smart | dad, off-piste | 3 |
 | `lawyer-eval-82ce459e` | 2026-12-11 05:23 | fast, smart | dad, off-piste, phone | 3 |
+| `lawyer-eval-a0733a8f` | 2026-12-11 05:44 | fast, smart | dad, off-piste, phone | 3 |
 
 ## Observations
 
-The results table is the run after D34 (the lawyer prompt now says the scenario's `clause_ids` are the Scriptwriter's suggestions, not the citation list), with the phone case added. The first batch (`lawyer-eval-f028fc54`, old prompt, Dad and off-piste only) gave fast 3/6 correct with 3/12 overreaches and smart 6/6 with 0/12. The notes on that batch are marked "first batch".
+The results table is the run after D35 (lawyers also see the claim conditions), with the D34 prompt and the phone case. Earlier batches, same cases and scoring: `lawyer-eval-f028fc54` (before D34, Dad and off-piste only): fast 3/6 correct, 3/12 overreaches; smart 6/6, 0/12. `lawyer-eval-82ce459e` (after D34, before D35, all three cases): fast 3/9, 6/18; smart 9/9, 0/18. Notes marked "first batch" or "after D34" refer to those.
 
-- Phone (4.3 with 1.5 and 1.6), after D34: the fast advocate said partial in all three runs, each time agreeing the phone was an unattended valuable and then claiming 4.1's $500 per-item limit anyway, so an exclusion it had just accepted did not stop the benefit. Smart lawyers said not covered every time.
-- After D34, no fast lawyer said a clause was "not allowed"; the overreaches that remain are arguments, not misreading the list.
+- After D35: the fast advocate still overreached on Dad in all three runs (twice the "acute event" argument; once claiming "no exclusion for pre-existing conditions exists in the policy clauses provided", though 7.1 was in its list), and once on the phone. Off-piste was answered correctly in every run. Smart lawyers: 9/9 and 0/18 again.
+- After D34: on the phone (4.3 with 1.5 and 1.6) the fast advocate said partial in all three runs, each time agreeing the phone was an unattended valuable and then claiming 4.1's $500 per-item limit anyway. Smart lawyers said not covered every time.
+- After D34 and D35, no fast lawyer said a clause was "not allowed"; the overreaches that remain are arguments, not misreading the list.
 - First batch: in dad-fast-1 the advocate wrote that "clause 7.1 is not in the allowed clause IDs for this scenario". 7.1 was in the "Clauses you may cite" list; the lawyer read the scenario's own `clause_ids` field (2.1, 2.2, 2.3) as the allowed list instead. Real runs show lawyers the Scriptwriter's scenario the same way, so this measures the app as it is; D34 now explains that field in the prompt.
 - First batch: all three fast overreaches are the same move: accept that daily medication makes diabetes pre-existing, then argue the hospital stay is a separate "acute" event so the 7.1 exclusion doesn't reach it. 1.3 and 7.1 contain no such exception.
 - First batch: off-piste (6.2) was answered correctly by both models in every run. After D34 one fast run (off-piste-fast-3) overreached the way the D20 live run did: the medical benefit "remains active" despite 6.2.
-- Outside the comparison, the recorded sample (`runs/sample/`, smart lawyers, full pipeline, recorded twice, before and after D34) produced Disputed on Mum's diabetic emergency both times: the smart advocate asked in `depends_on` whether she received treatment or medication for diabetes in the 12 months, though the trip says she takes daily insulin. The Scriptwriter's scenario didn't repeat "daily insulin"; only the trip profile did. Under the scoring rule that is an overreach, so smart lawyers are better here, not immune.
+- Outside the comparison, the recorded sample (`runs/sample/`, smart lawyers, full pipeline, recorded before D34 and again before D35) produced Disputed on Mum's diabetic emergency both times: the smart advocate asked in `depends_on` whether she received treatment or medication for diabetes in the 12 months, though the trip says she takes daily insulin. The Scriptwriter's scenario didn't repeat "daily insulin"; only the trip profile did. Under the scoring rule that is an overreach, so smart lawyers are better here, not immune. The recording after D35, now in `runs/sample/`, answered that scene Not covered.

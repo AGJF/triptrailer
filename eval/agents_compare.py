@@ -21,6 +21,9 @@ Scoring, decided before running and printed in the results:
 - Payout, only on cases with expected_payout_sgd: right (within $1), wrong (a different number
   shown) or none (no number shown).
 - Tokens, est. cost at paid-tier prices and wall-clock seconds per case.
+A second metric, next to the strict score and not replacing it: on the arguable cases (labelled
+disputed or vague), how often the scene tells the user it is arguable, i.e. disputed or vague,
+both of which end with a question for the insurer. A depends answer does not count.
 The fault-injection cases are skipped.
 
 Raw answers go to runs/agents-eval-<id>/ (gitignored); results go to eval/agents_results.json and
@@ -62,6 +65,7 @@ RESULTS_MD = ROOT / "eval" / "agents_results.md"
 RUNS_DIR = ROOT / "runs"
 
 SYSTEMS = ("single", "multi-smart", "multi-fast")
+ARGUABLE = ("disputed", "vague")
 PAYOUT_TOLERANCE_SGD = 1
 
 SOLO = TripProfile(destination="Niseko, Japan", duration_days=7, travellers=[Traveller(relation="self", age=35)],
@@ -230,10 +234,14 @@ def write_markdown(rows: list[dict], batch: dict) -> None:
         "payout: right (within $1), wrong (a different number shown) or none (no number shown). Tokens and cost cover the calls in "
         "this step only; seconds are wall-clock per case (the two lawyers run in parallel).",
         "",
+        "**Second metric, next to the strict score (not replacing it):** on the arguable cases (labelled disputed or vague), how "
+        "often the scene tells the user the answer is arguable: Disputed or Vague, both of which end with a question for the "
+        "insurer. Vague for Disputed (or the reverse) counts here but not in the strict score; a Depends answer counts in neither.",
+        "",
         "## Results",
         "",
-        "| System | Correct | Invalid citations shown | Caught and re-asked | Payouts right / wrong / none | Calls | Tokens | Est. cost at paid-tier prices | Avg seconds per case |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| System | Correct (strict) | Arguable cases shown as uncertain | Invalid citations shown | Caught and re-asked | Payouts right / wrong / none | Calls | Tokens | Est. cost at paid-tier prices | Avg seconds per case |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for system in SYSTEMS:
         rs = [r for r in rows if r["system"] == system]
@@ -241,8 +249,10 @@ def write_markdown(rows: list[dict], batch: dict) -> None:
             continue
         pay = [r["payout"] for r in rs if r["payout"]]
         models = ", ".join(sorted({m for r in rs for m in r["models"]}))
+        arguable = [r for r in rs if r["expected"] in ARGUABLE]
         lines.append(
-            f"| {system} ({models}) | {sum(r['correct'] for r in rs)}/{len(rs)} | {sum(1 for r in rs if r['bad_citations'])} "
+            f"| {system} ({models}) | {sum(r['correct'] for r in rs)}/{len(rs)} "
+            f"| {sum(r['outcome'] in ARGUABLE for r in arguable)}/{len(arguable)} | {sum(1 for r in rs if r['bad_citations'])} "
             f"| {sum(r['caught_citations'] for r in rs)} | {pay.count('right')} / {pay.count('wrong')} / {pay.count('none')} "
             f"| {sum(r['calls'] for r in rs)} | {sum(r['input_tokens'] + r['output_tokens'] for r in rs):,} "
             f"| US${sum(r['est_cost_usd'] for r in rs):.3f} | {sum(r['seconds'] for r in rs) / len(rs):.1f} |"

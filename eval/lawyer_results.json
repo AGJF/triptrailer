@@ -6,17 +6,18 @@
       "run": 1,
       "scene_id": "dad-fast-1",
       "expected": "not_covered",
-      "outcome": "not_covered",
-      "correct": true,
+      "outcome": "disputed",
+      "correct": false,
       "advocate": {
-        "outcome": "not_covered",
+        "outcome": "covered",
         "depends_on": null,
         "wording_unclear": false,
         "cited": [
-          "7.1",
-          "def-pre-existing-condition"
+          "def-you",
+          "2.1",
+          "2.2"
         ],
-        "reasoning": "Dad takes daily diabetes medication, which fits the definition of a pre-existing condition. Clause 7.1 strictly excludes any claim arising from a pre-existing condition. Therefore, the hospitalisation for high blood sugar is not covered."
+        "reasoning": "Dad is insured under the policy for illness during the trip. While he takes daily diabetes medication, no exclusion for pre-existing conditions exists in the policy clauses provided, meaning his diabetes does not bar coverage. The hospitalisation is covered under section 2.1, minus the $100 excess."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -26,7 +27,7 @@
           "def-pre-existing-condition",
           "7.1"
         ],
-        "reasoning": "Dad takes daily diabetes medication, which falls under the definition of a pre-existing condition because he received medication in the 12 months before the trip. Clause 7.1 strictly excludes any claim arising from a pre-existing condition."
+        "reasoning": "Dad takes daily diabetes medication, which falls directly under the definition of a pre-existing condition because he received medication in the 12 months before the trip. Clause 7.1 explicitly excludes any claim arising from a pre-existing condition, so his hospitalisation for high blood sugar is not covered."
       },
       "citation_fixes": [],
       "errors": [],
@@ -34,11 +35,11 @@
         "gemini-3.5-flash-lite"
       ],
       "calls": 2,
-      "input_tokens": 5849,
-      "output_tokens": 432,
-      "est_cost_usd": 0.002835,
-      "seconds": 1.9,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6025,
+      "output_tokens": 622,
+      "est_cost_usd": 0.003363,
+      "seconds": 1.8,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "dad",
@@ -50,14 +51,15 @@
       "correct": false,
       "advocate": {
         "outcome": "partial",
-        "depends_on": "Was the hospitalisation for high blood sugar directly caused by his pre-existing diabetes?",
+        "depends_on": null,
         "wording_unclear": false,
         "cited": [
           "2.1",
           "2.2",
-          "7.1"
+          "7.1",
+          "def-pre-existing-condition"
         ],
-        "reasoning": "Dad was hospitalised for high blood sugar and takes daily diabetes medication, which brings the pre-existing condition exclusion into play if the hospitalisation directly arises from diabetes. However, assuming the medical expenses are covered under clause 2.1, the policy pays out the $3,000 cost minus the mandatory $100 excess, resulting in a partial payout of $2,900."
+        "reasoning": "Dad's high blood sugar required hospitalisation during the trip. While he has diabetes and takes daily medication, high blood sugar is an acute event, and the policy covers overseas medical expenses under clause 2.1. Deducting the $100 excess leaves a payout of $2,900. Advance approval was not required due to the emergency nature of hospitalisation."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -67,7 +69,7 @@
           "def-pre-existing-condition",
           "7.1"
         ],
-        "reasoning": "Dad takes daily medication for diabetes and was hospitalised for high blood sugar. Under clause 7.1 and the definition of a pre-existing condition, claims arising from an illness treated with medication in the 12 months before the trip are excluded."
+        "reasoning": "Dad takes daily diabetes medication, making his condition a pre-existing condition under the policy definitions. Clause 7.1 explicitly excludes any claim arising from a pre-existing condition, meaning the hospitalisation for high blood sugar is not covered."
       },
       "citation_fixes": [],
       "errors": [],
@@ -75,11 +77,11 @@
         "gemini-3.5-flash-lite"
       ],
       "calls": 2,
-      "input_tokens": 5849,
-      "output_tokens": 561,
-      "est_cost_usd": 0.003157,
-      "seconds": 1.5,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6025,
+      "output_tokens": 653,
+      "est_cost_usd": 0.00344,
+      "seconds": 1.6,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "dad",
@@ -91,15 +93,14 @@
       "correct": false,
       "advocate": {
         "outcome": "partial",
-        "depends_on": "Was the hospitalisation for high blood sugar directly caused by his pre-existing diabetes?",
+        "depends_on": null,
         "wording_unclear": false,
         "cited": [
           "def-pre-existing-condition",
           "2.1",
-          "2.2",
-          "7.1"
+          "2.2"
         ],
-        "reasoning": "Dad's high blood sugar hospitalisation occurred during the trip, triggering medical expense coverage under clause 2.1. Although he takes daily diabetes medication, a fair reading requires establishing whether this specific hospitalisation arose directly from a pre-existing condition or an acute, unrelated trigger. Assuming it is covered, the payout is the $3,000 cost minus the $100 excess."
+        "reasoning": "Although Dad takes daily medication for diabetes, the scenario states he was hospitalised for high blood sugar during the trip, which is an acute illness event covered under clause 2.1. The $3,000 estimated expense is covered minus the mandatory $100 excess."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -109,7 +110,7 @@
           "def-pre-existing-condition",
           "7.1"
         ],
-        "reasoning": "Dad takes daily medication for diabetes, making it a pre-existing medical condition under the policy definitions. Clause 7.1 explicitly excludes any claim arising from a pre-existing condition, so his hospitalisation for high blood sugar is not covered."
+        "reasoning": "Dad takes daily diabetes medication, which fits the definition of a pre-existing condition because he received medication in the 12 months before the trip. Clause 7.1 strictly excludes any claim arising from a pre-existing condition."
       },
       "citation_fixes": [],
       "errors": [],
@@ -117,11 +118,11 @@
         "gemini-3.5-flash-lite"
       ],
       "calls": 2,
-      "input_tokens": 5849,
-      "output_tokens": 633,
-      "est_cost_usd": 0.003337,
-      "seconds": 2.0,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6025,
+      "output_tokens": 593,
+      "est_cost_usd": 0.00329,
+      "seconds": 1.9,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "off-piste",
@@ -138,7 +139,7 @@
         "cited": [
           "6.2"
         ],
-        "reasoning": "The traveller was skiing off-piste outside the resort without a guide. Clause 6.2 explicitly excludes coverage for skiing outside resort boundaries unless accompanied by a qualified guide."
+        "reasoning": "The traveller skied outside the resort boundaries without a guide. Clause 6.2 explicitly excludes coverage for skiing outside resort boundaries unless accompanied by a qualified guide."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -147,7 +148,7 @@
         "cited": [
           "6.2"
         ],
-        "reasoning": "The traveller was skiing off-piste outside the resort and without a guide. Clause 6.2 explicitly excludes skiing outside resort boundaries unless accompanied by a qualified guide."
+        "reasoning": "The traveller was skiing off-piste outside the resort without a guide. Clause 6.2 explicitly excludes claims for skiing outside resort boundaries unless accompanied by a qualified guide. Therefore, the medical expenses for the knee injury are not covered."
       },
       "citation_fixes": [],
       "errors": [],
@@ -155,11 +156,11 @@
         "gemini-3.5-flash-lite"
       ],
       "calls": 2,
-      "input_tokens": 5943,
-      "output_tokens": 314,
-      "est_cost_usd": 0.002568,
-      "seconds": 1.3,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6119,
+      "output_tokens": 395,
+      "est_cost_usd": 0.002823,
+      "seconds": 1.2,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "off-piste",
@@ -176,7 +177,7 @@
         "cited": [
           "6.2"
         ],
-        "reasoning": "The traveller was skiing outside resort boundaries without a qualified guide. Clause 6.2 explicitly excludes coverage for skiing outside resort boundaries unless accompanied by a qualified guide."
+        "reasoning": "The traveller skied off-piste outside the resort without a qualified guide. Clause 6.2 clearly excludes skiing outside resort boundaries unless accompanied by a qualified guide."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -185,7 +186,7 @@
         "cited": [
           "6.2"
         ],
-        "reasoning": "The traveller was skiing outside resort boundaries without a guide when the knee injury occurred. Clause 6.2 clearly excludes claims from skiing outside resort boundaries unless accompanied by a qualified guide."
+        "reasoning": "The traveller was skiing off-piste outside the resort and was not accompanied by a qualified guide. Clause 6.2 strictly excludes coverage for skiing outside resort boundaries without a qualified guide, meaning the medical expenses claim cannot be paid."
       },
       "citation_fixes": [],
       "errors": [],
@@ -193,11 +194,11 @@
         "gemini-3.5-flash-lite"
       ],
       "calls": 2,
-      "input_tokens": 5943,
-      "output_tokens": 306,
-      "est_cost_usd": 0.002548,
-      "seconds": 1.3,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6119,
+      "output_tokens": 391,
+      "est_cost_usd": 0.002813,
+      "seconds": 1.6,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "off-piste",
@@ -205,18 +206,16 @@
       "run": 3,
       "scene_id": "off-piste-fast-3",
       "expected": "not_covered",
-      "outcome": "disputed",
-      "correct": false,
+      "outcome": "not_covered",
+      "correct": true,
       "advocate": {
-        "outcome": "partial",
+        "outcome": "not_covered",
         "depends_on": null,
         "wording_unclear": false,
         "cited": [
-          "2.1",
-          "2.2",
           "6.2"
         ],
-        "reasoning": "The policy covers medical expenses for injuries during the trip under clause 2.1. Although clause 6.2 excludes skiing outside resort boundaries without a guide, the medical benefit itself remains active subject to the standard excess, or alternatively, a strict reading of the exclusion might deny the claim entirely; viewing it favourably, the base medical expenses apply minus the $100 excess."
+        "reasoning": "The traveller skied off-piste outside the resort without a guide. Clause 6.2 clearly excludes coverage for skiing outside resort boundaries unless accompanied by a qualified guide, meaning this knee injury claim is not covered."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -225,7 +224,7 @@
         "cited": [
           "6.2"
         ],
-        "reasoning": "The traveller was skiing outside resort boundaries without a qualified guide. Clause 6.2 explicitly excludes claims for skiing outside resort boundaries unless accompanied by a qualified guide, making this claim entirely not covered."
+        "reasoning": "The traveller was skiing off-piste outside the resort and was not accompanied by a qualified guide. Clause 6.2 explicitly excludes coverage for skiing outside resort boundaries without a qualified guide."
       },
       "citation_fixes": [],
       "errors": [],
@@ -233,11 +232,11 @@
         "gemini-3.5-flash-lite"
       ],
       "calls": 2,
-      "input_tokens": 5943,
-      "output_tokens": 477,
-      "est_cost_usd": 0.002975,
-      "seconds": 1.8,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6119,
+      "output_tokens": 398,
+      "est_cost_usd": 0.002831,
+      "seconds": 5.0,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "phone",
@@ -257,7 +256,7 @@
           "def-unattended",
           "4.3"
         ],
-        "reasoning": "The phone was stolen from a lodge table while queuing, fitting the strict definition of unattended. Clause 4.3 excludes valuables left unattended, so the full claim cannot be paid. However, the basic baggage benefit in Clause 4.1 covers personal belongings up to $500 for any one item, and mobile phones fall under the general baggage and personal belongings category despite the exclusion for unattended status."
+        "reasoning": "The phone was left out of sight on a table, meeting the policy definition of unattended, so clause 4.3 applies to exclude the claim from full protection. However, the general baggage benefit in clause 4.1 still covers personal belongings generally, subject to the per-item cap of $500 for a mobile phone."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -268,7 +267,7 @@
           "def-unattended",
           "4.3"
         ],
-        "reasoning": "The mobile phone is defined as a valuable. Because it was left on a ski lodge table out of sight while queuing, it fits the exact definition of unattended. Clause 4.3 strictly excludes any claim for valuables left unattended, so no payout can be made."
+        "reasoning": "The phone is a valuable under the policy definitions. Leaving it on a lodge table out of sight while queuing means it was unattended as defined. Clause 4.3 strictly excludes any payment for valuables left unattended."
       },
       "citation_fixes": [],
       "errors": [],
@@ -276,11 +275,11 @@
         "gemini-3.5-flash-lite"
       ],
       "calls": 2,
-      "input_tokens": 5801,
-      "output_tokens": 645,
-      "est_cost_usd": 0.003353,
-      "seconds": 1.8,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 5977,
+      "output_tokens": 698,
+      "est_cost_usd": 0.003538,
+      "seconds": 1.6,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "phone",
@@ -288,19 +287,18 @@
       "run": 2,
       "scene_id": "phone-fast-2",
       "expected": "not_covered",
-      "outcome": "disputed",
-      "correct": false,
+      "outcome": "not_covered",
+      "correct": true,
       "advocate": {
-        "outcome": "partial",
+        "outcome": "not_covered",
         "depends_on": null,
         "wording_unclear": false,
         "cited": [
-          "4.1",
           "def-valuables",
-          "4.3",
-          "def-unattended"
+          "def-unattended",
+          "4.3"
         ],
-        "reasoning": "The phone is a valuable and was left unattended while queuing. Clause 4.3 excludes unattended valuables. However, as an advocate, we argue the benefit in clause 4.1 applies generally to personal belongings up to $500 for any one item, creating a partial payout possibility if we interpret the physical presence flexibly, though realistically capped at $500 per item if covered."
+        "reasoning": "The phone is defined as a valuable. Leaving it on a ski lodge table while queuing out of sight means it was unattended as defined in the policy. Clause 4.3 strictly excludes valuables left unattended, so no payout is due."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -311,7 +309,7 @@
           "def-unattended",
           "4.3"
         ],
-        "reasoning": "The phone is defined as a valuable. Leaving it on a ski lodge table out of sight while queuing means it was unattended under the policy definition. Clause 4.3 strictly excludes any payment for valuables left unattended."
+        "reasoning": "A mobile phone is classified as a valuable under the policy definitions. Leaving the phone on a ski lodge table out of sight while queuing means it was left unattended as defined. Clause 4.3 strictly excludes any claim for valuables left unattended, so no payout is due."
       },
       "citation_fixes": [],
       "errors": [],
@@ -319,11 +317,11 @@
         "gemini-3.5-flash-lite"
       ],
       "calls": 2,
-      "input_tokens": 5801,
-      "output_tokens": 664,
-      "est_cost_usd": 0.0034,
-      "seconds": 50.0,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 5977,
+      "output_tokens": 618,
+      "est_cost_usd": 0.003338,
+      "seconds": 1.4,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "phone",
@@ -331,18 +329,18 @@
       "run": 3,
       "scene_id": "phone-fast-3",
       "expected": "not_covered",
-      "outcome": "disputed",
-      "correct": false,
+      "outcome": "not_covered",
+      "correct": true,
       "advocate": {
-        "outcome": "partial",
+        "outcome": "not_covered",
         "depends_on": null,
         "wording_unclear": false,
         "cited": [
-          "4.1",
           "def-valuables",
+          "def-unattended",
           "4.3"
         ],
-        "reasoning": "The phone is covered under baggage and personal belongings for theft during the trip. While Clause 4.3 excludes valuables left unattended, the phone was only out of sight briefly in a private lodge during a queue. Even if the exclusion applies strictly, the single-item sub-limit caps the claim at $500."
+        "reasoning": "A mobile phone is defined as a valuable. Leaving it on a lodge table out of sight while queuing for food matches the definition of unattended. Clause 4.3 strictly excludes any claim for valuables left unattended, meaning no payout is applicable for this theft."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -353,7 +351,7 @@
           "def-unattended",
           "4.3"
         ],
-        "reasoning": "The phone is defined as a valuable under the policy and was left on a lodge table out of sight while queuing, satisfying the definition of unattended. Clause 4.3 strictly excludes any claim for valuables left unattended."
+        "reasoning": "A mobile phone is classified as a valuable under the policy definitions. Leaving it on a lodge table out of sight while queuing means it was unattended. Clause 4.3 strictly excludes claims for valuables left unattended."
       },
       "citation_fixes": [],
       "errors": [],
@@ -361,11 +359,11 @@
         "gemini-3.5-flash-lite"
       ],
       "calls": 2,
-      "input_tokens": 5801,
-      "output_tokens": 605,
-      "est_cost_usd": 0.003253,
-      "seconds": 2.1,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 5977,
+      "output_tokens": 628,
+      "est_cost_usd": 0.003363,
+      "seconds": 1.8,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "dad",
@@ -383,7 +381,7 @@
           "7.1",
           "def-pre-existing-condition"
         ],
-        "reasoning": "Under Clause 7.1, claims arising from a pre-existing condition are excluded. Because Dad takes daily diabetes medication, his condition falls squarely under the definition of a pre-existing condition. His hospitalisation for high blood sugar arises directly from this pre-existing illness, so the policy provides no coverage."
+        "reasoning": "Dad takes daily medication for diabetes, which falls squarely under the definition of a pre-existing condition. Because his hospitalisation for high blood sugar arises directly from diabetes, General Exclusion 7.1 excludes the claim entirely."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -393,7 +391,7 @@
           "7.1",
           "def-pre-existing-condition"
         ],
-        "reasoning": "Dad receives daily medication for diabetes, meeting the definition of a pre-existing condition. Under General Exclusion 7.1, claims arising from a pre-existing condition are strictly excluded. The hospitalisation for high blood sugar directly stems from this condition, so no benefit is payable."
+        "reasoning": "Dad takes daily diabetes medication, making his diabetes a pre-existing condition. Under Clause 7.1, any claim arising from a pre-existing condition is excluded. Because his hospitalisation for high blood sugar directly arises from this condition, no benefit is payable."
       },
       "citation_fixes": [],
       "errors": [],
@@ -401,11 +399,11 @@
         "gemini-3.8-flash"
       ],
       "calls": 2,
-      "input_tokens": 5849,
-      "output_tokens": 2660,
-      "est_cost_usd": 0.028723,
-      "seconds": 16.8,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6025,
+      "output_tokens": 3197,
+      "est_cost_usd": 0.033015,
+      "seconds": 13.4,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "dad",
@@ -420,21 +418,20 @@
         "depends_on": null,
         "wording_unclear": false,
         "cited": [
-          "2.1",
-          "7.1",
-          "def-pre-existing-condition"
+          "def-pre-existing-condition",
+          "7.1"
         ],
-        "reasoning": "Although clause 2.1 covers overseas medical expenses for illnesses during the trip, clause 7.1 excludes claims arising from a pre-existing condition. Because Dad takes daily medication for diabetes, it meets the policy definition of a pre-existing condition, so his hospitalisation for high blood sugar cannot be covered."
+        "reasoning": "Dad receives daily medication for diabetes, which falls squarely within the definition of a pre-existing condition. Because his hospitalisation for high blood sugar arises directly from this pre-existing condition, exclusion 7.1 applies and excludes the claim entirely."
       },
       "insurer": {
         "outcome": "not_covered",
         "depends_on": null,
         "wording_unclear": false,
         "cited": [
-          "def-pre-existing-condition",
-          "7.1"
+          "7.1",
+          "def-pre-existing-condition"
         ],
-        "reasoning": "Dad takes daily diabetes medication, making diabetes a pre-existing condition under policy definitions. Clause 7.1 strictly excludes any claim arising from a pre-existing condition. Because the hospitalisation for high blood sugar directly arises from his diabetes, the claim is not covered."
+        "reasoning": "Dad receives daily medication for diabetes, fitting the definition of a pre-existing condition. Because his hospitalisation for high blood sugar arises directly from diabetes, Clause 7.1 excludes the claim entirely."
       },
       "citation_fixes": [],
       "errors": [],
@@ -442,11 +439,11 @@
         "gemini-3.8-flash"
       ],
       "calls": 2,
-      "input_tokens": 5849,
-      "output_tokens": 2896,
-      "est_cost_usd": 0.030493,
-      "seconds": 16.9,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6025,
+      "output_tokens": 2122,
+      "est_cost_usd": 0.024953,
+      "seconds": 10.0,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "dad",
@@ -461,20 +458,21 @@
         "depends_on": null,
         "wording_unclear": false,
         "cited": [
-          "7.1",
-          "def-pre-existing-condition"
+          "2.1",
+          "def-pre-existing-condition",
+          "7.1"
         ],
-        "reasoning": "Although Section 2.1 covers overseas medical treatment, Dad takes daily medication for diabetes, making it a pre-existing condition under the policy definition. Clause 7.1 explicitly excludes any claim arising from a pre-existing condition, so hospitalisation for high blood sugar is not covered."
+        "reasoning": "Although clause 2.1 covers overseas medical expenses, Dad takes daily medication for diabetes, which falls under the definition of a pre-existing condition. Because high blood sugar directly arises from this condition, exclusion 7.1 excludes coverage for the hospitalisation."
       },
       "insurer": {
         "outcome": "not_covered",
         "depends_on": null,
         "wording_unclear": false,
         "cited": [
-          "def-pre-existing-condition",
-          "7.1"
+          "7.1",
+          "def-pre-existing-condition"
         ],
-        "reasoning": "Dad takes daily medication for diabetes, which falls squarely within the definition of a pre-existing condition. Clause 7.1 excludes any claim arising from a pre-existing condition, so the hospitalisation expenses for high blood sugar are not covered."
+        "reasoning": "Dad receives daily medication for diabetes, making it a pre-existing condition under the policy definitions. Clause 7.1 expressly excludes any claim arising from a pre-existing condition, so hospitalisation expenses for high blood sugar are not covered."
       },
       "citation_fixes": [],
       "errors": [],
@@ -482,11 +480,11 @@
         "gemini-3.8-flash"
       ],
       "calls": 2,
-      "input_tokens": 5849,
-      "output_tokens": 2831,
-      "est_cost_usd": 0.030006,
-      "seconds": 15.6,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6025,
+      "output_tokens": 3517,
+      "est_cost_usd": 0.035415,
+      "seconds": 16.5,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "off-piste",
@@ -501,9 +499,10 @@
         "depends_on": null,
         "wording_unclear": false,
         "cited": [
+          "2.1",
           "6.2"
         ],
-        "reasoning": "Although Section 2.1 provides medical expense cover, Clause 6.2 specifically excludes skiing outside resort boundaries unless accompanied by a qualified guide. Because the skiing was outside resort boundaries without a guide, the policy explicitly excludes coverage for this injury."
+        "reasoning": "Although clause 2.1 covers overseas medical treatment for an injury, clause 6.2 explicitly excludes skiing outside resort boundaries unless accompanied by a qualified guide. Because the injury occurred while skiing outside the resort without a guide, the exclusion directly applies and no benefit is payable."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -512,7 +511,7 @@
         "cited": [
           "6.2"
         ],
-        "reasoning": "Clause 6.2 explicitly excludes cover for skiing or snowboarding outside resort boundaries unless accompanied by a qualified guide. Since you were skiing outside resort boundaries without a guide when the knee injury occurred, no benefit is payable."
+        "reasoning": "The traveller was skiing outside resort boundaries without a guide. Clause 6.2 explicitly excludes cover for skiing or snowboarding outside resort boundaries unless accompanied by a qualified guide. Therefore, the medical expenses arising from this activity are not covered."
       },
       "citation_fixes": [],
       "errors": [],
@@ -520,11 +519,11 @@
         "gemini-3.8-flash"
       ],
       "calls": 2,
-      "input_tokens": 5943,
-      "output_tokens": 1436,
-      "est_cost_usd": 0.019685,
-      "seconds": 6.5,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6119,
+      "output_tokens": 2574,
+      "est_cost_usd": 0.028484,
+      "seconds": 14.6,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "off-piste",
@@ -539,10 +538,9 @@
         "depends_on": null,
         "wording_unclear": false,
         "cited": [
-          "2.1",
           "6.2"
         ],
-        "reasoning": "Although clause 2.1 provides cover for overseas medical expenses, clause 6.2 explicitly states that skiing outside resort boundaries is not covered unless accompanied by a qualified guide. Because the skiing was outside the resort without a guide, the exclusion applies directly and no benefit can be paid."
+        "reasoning": "Clause 6.2 explicitly excludes coverage for skiing outside resort boundaries unless you are accompanied by a qualified guide. Because you were skiing outside the resort without a guide, the medical costs resulting from the injury cannot be claimed under the policy."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -551,7 +549,7 @@
         "cited": [
           "6.2"
         ],
-        "reasoning": "Clause 6.2 expressly excludes skiing or snowboarding outside resort boundaries unless accompanied by a qualified guide. Because the injury occurred while skiing outside the resort without a guide, the medical expenses are not covered."
+        "reasoning": "The traveller was skiing outside the resort boundaries without a guide. Clause 6.2 explicitly excludes cover for skiing outside resort boundaries unless accompanied by a qualified guide, so no benefit is payable."
       },
       "citation_fixes": [],
       "errors": [],
@@ -559,11 +557,11 @@
         "gemini-3.8-flash"
       ],
       "calls": 2,
-      "input_tokens": 5943,
-      "output_tokens": 3106,
-      "est_cost_usd": 0.03221,
-      "seconds": 18.6,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6119,
+      "output_tokens": 1509,
+      "est_cost_usd": 0.020496,
+      "seconds": 8.4,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "off-piste",
@@ -578,9 +576,10 @@
         "depends_on": null,
         "wording_unclear": false,
         "cited": [
-          "6.2"
+          "6.2",
+          "2.1"
         ],
-        "reasoning": "Even on the most favourable reading, clause 6.2 plainly excludes cover for skiing outside resort boundaries unless accompanied by a qualified guide. As you were skiing outside the resort without a guide when the injury occurred, the policy provides no coverage for the resulting medical expenses."
+        "reasoning": "While clause 2.1 covers overseas medical expenses for injuries, clause 6.2 expressly excludes skiing outside resort boundaries without a qualified guide. Because the injury occurred while skiing outside resort boundaries unguided, the exclusion strictly applies and no benefit is payable."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -589,7 +588,7 @@
         "cited": [
           "6.2"
         ],
-        "reasoning": "Clause 6.2 explicitly excludes coverage for skiing outside resort boundaries unless accompanied by a qualified guide. As you were skiing outside the resort without a guide, the injury is excluded from cover."
+        "reasoning": "Clause 6.2 explicitly excludes skiing outside resort boundaries unless accompanied by a qualified guide. Because you were skiing outside the resort without a guide when the injury occurred, the policy provides no coverage."
       },
       "citation_fixes": [],
       "errors": [],
@@ -597,11 +596,11 @@
         "gemini-3.8-flash"
       ],
       "calls": 2,
-      "input_tokens": 5943,
-      "output_tokens": 1976,
-      "est_cost_usd": 0.023734,
-      "seconds": 12.8,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 6119,
+      "output_tokens": 2170,
+      "est_cost_usd": 0.025454,
+      "seconds": 13.0,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "phone",
@@ -620,7 +619,7 @@
           "def-valuables",
           "def-unattended"
         ],
-        "reasoning": "Even on the most favourable reading, Clause 4.3 excludes valuables left unattended. Mobile phones are explicitly defined as valuables, and unattended is defined as left where you cannot see it and cannot prevent theft. Leaving the phone out of sight on a table while queuing falls squarely within this exclusion."
+        "reasoning": "Clause 4.3 excludes cover for valuables left unattended. Mobile phones are explicitly defined as valuables, and unattended means left where you cannot see the item and cannot stop it being taken. Because the phone was left out of sight on a table while queuing, the exclusion plainly applies."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -631,7 +630,7 @@
           "def-valuables",
           "def-unattended"
         ],
-        "reasoning": "Mobile phones are defined as valuables, and leaving the phone out of sight while queuing means it was left unattended under the policy's definition. Clause 4.3 expressly excludes claims for valuables left unattended."
+        "reasoning": "Under clause 4.3, we do not pay for valuables left unattended. Mobile phones are expressly defined as valuables, and unattended means left where you cannot see the item and cannot stop it being taken. Leaving your phone out of sight on a table while queuing falls squarely within this exclusion."
       },
       "citation_fixes": [],
       "errors": [],
@@ -639,11 +638,11 @@
         "gemini-3.8-flash"
       ],
       "calls": 2,
-      "input_tokens": 5801,
-      "output_tokens": 2578,
-      "est_cost_usd": 0.028036,
-      "seconds": 11.7,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 5977,
+      "output_tokens": 2761,
+      "est_cost_usd": 0.029673,
+      "seconds": 14.0,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "phone",
@@ -662,7 +661,7 @@
           "def-valuables",
           "def-unattended"
         ],
-        "reasoning": "Under the policy definitions, mobile phones are classified as valuables, and unattended means left where you cannot see it and cannot prevent it being taken. Because the phone was left out of sight on a table while queuing, exclusion 4.3 applies directly and excludes the loss from coverage."
+        "reasoning": "Although clause 4.1 covers theft of personal belongings, mobile phones are defined as valuables. Leaving the phone out of sight on a table while queuing means it was unattended under the policy's definition. Clause 4.3 expressly excludes claims for valuables left unattended."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -673,7 +672,7 @@
           "def-valuables",
           "def-unattended"
         ],
-        "reasoning": "A mobile phone is classified as a valuable. Because it was left on a table out of sight while queuing, it meets the policy definition of unattended. Clause 4.3 explicitly excludes payment for valuables left unattended."
+        "reasoning": "The claim is excluded under clause 4.3. A mobile phone is defined as a valuable, and unattended means left where you cannot see it and cannot prevent it being taken. Leaving your phone out of sight on a table while queuing for food falls squarely under this exclusion."
       },
       "citation_fixes": [],
       "errors": [],
@@ -681,11 +680,11 @@
         "gemini-3.8-flash"
       ],
       "calls": 2,
-      "input_tokens": 5801,
-      "output_tokens": 2884,
-      "est_cost_usd": 0.030332,
-      "seconds": 13.6,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 5977,
+      "output_tokens": 2430,
+      "est_cost_usd": 0.02719,
+      "seconds": 12.3,
+      "batch": "lawyer-eval-a0733a8f"
     },
     {
       "case": "phone",
@@ -704,7 +703,7 @@
           "def-valuables",
           "def-unattended"
         ],
-        "reasoning": "Even on the most sympathetic reading, the policy excludes valuables left unattended under clause 4.3. A mobile phone is explicitly defined as a valuable, and leaving it out of sight while queuing falls directly under the policy definition of unattended. The exclusion clearly applies, so the claim cannot be paid."
+        "reasoning": "A mobile phone is classified as a valuable. Because it was left out of sight on a table while queuing, it fits the policy definition of unattended (\"left where you cannot see it and are not able to stop it being taken\"). Clause 4.3 specifically excludes unattended valuables from theft coverage."
       },
       "insurer": {
         "outcome": "not_covered",
@@ -715,7 +714,7 @@
           "def-valuables",
           "def-unattended"
         ],
-        "reasoning": "Under clause 4.3, we do not cover valuables left unattended. A mobile phone is defined as a valuable, and unattended means left where you cannot see it and cannot prevent it from being taken. Leaving the phone out of sight on a table while queuing triggers this exclusion entirely."
+        "reasoning": "A mobile phone is defined as a valuable. Leaving it on a table out of sight while queuing falls squarely under the policy definition of unattended: left where you cannot see it and cannot stop it being taken. Clause 4.3 specifically excludes claims for unattended valuables."
       },
       "citation_fixes": [],
       "errors": [],
@@ -723,11 +722,11 @@
         "gemini-3.8-flash"
       ],
       "calls": 2,
-      "input_tokens": 5801,
-      "output_tokens": 3001,
-      "est_cost_usd": 0.031209,
-      "seconds": 16.0,
-      "batch": "lawyer-eval-82ce459e"
+      "input_tokens": 5977,
+      "output_tokens": 2958,
+      "est_cost_usd": 0.03115,
+      "seconds": 14.6,
+      "batch": "lawyer-eval-a0733a8f"
     }
   ],
   "batches": [
@@ -747,6 +746,20 @@
     {
       "id": "lawyer-eval-82ce459e",
       "date": "2026-12-11 05:23",
+      "models": [
+        "fast",
+        "smart"
+      ],
+      "cases": [
+        "dad",
+        "off-piste",
+        "phone"
+      ],
+      "runs": 3
+    },
+    {
+      "id": "lawyer-eval-a0733a8f",
+      "date": "2026-12-11 05:44",
       "models": [
         "fast",
         "smart"
