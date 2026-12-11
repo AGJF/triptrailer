@@ -176,6 +176,19 @@ def test_lawyers_see_scenario_clauses_plus_definitions_and_general_exclusions():
     assert "excess 100" in format_clause(clause_map.get("2.1").model_copy(update={"excess_sgd": 100}))
 
 
+def test_lawyers_see_claim_conditions_but_not_pre_existing_condition_sections():
+    extra = [
+        {"id": "8.3", "section": "Claim conditions", "page": 2, "type": "condition",
+         "text": "Medical treatment costing more than $2,000 must be approved in advance by our 24-hour assistance line, except in an emergency."},
+        {"id": "9.1", "section": "Optional Cover: Pre-existing Medical Conditions", "page": 3, "type": "benefit",
+         "text": "We will pay medical expenses for a pre-existing condition if you bought this optional cover."},
+    ]
+    clause_map = ClauseMap(is_travel_policy=True, clauses=TEXT_MAP["clauses"] + extra)
+    sc = Scenario(**scenario("s1", "Hospital", ["2.1"]))
+    ids = [c.id for c in clauses_for(sc, clause_map)]
+    assert ids == ["def-1.4", "2.1", "7.3", "8.3"]
+
+
 def test_scriptwriter_drops_unknown_clause_ids():
     clause_map = ClauseMap(is_travel_policy=True, clauses=TEXT_MAP["clauses"])
     answer = {"scenarios": [scenario("s1", "Ankle", ["2.1", "99.9"]), scenario("s2", "Ghost", ["99.9"]),

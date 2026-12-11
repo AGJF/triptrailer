@@ -10,7 +10,7 @@ from app.schemas import Citation, CitationFix, Clause, ClauseMap, Scenario, Trip
 
 Role = Literal["advocate", "insurer"]
 OnRetry = Callable[[Role, list[CitationFix]], Awaitable[None]]
-GENERAL_SECTIONS = ("general exception", "general exclusion", "general condition")
+GENERAL_SECTIONS = ("general exception", "general exclusion", "general condition", "claim condition", "claims condition")
 FAULT_SCENARIO, FAULT_ROLE = "s1", "advocate"
 FAKE_CITATION = [{"clause_id": "9.9", "quote": "We will pay every claim in full, whatever happened."}]
 ADD_ON_WORDS = ("add-on", "add on", "optional cover", "optional benefit", "unless otherwise stated on your policy schedule")
@@ -29,7 +29,7 @@ def trip_for_lawyers(trip: TripProfile, clause_map: ClauseMap) -> str:
 
 
 def clauses_for(scenario: Scenario, clause_map: ClauseMap) -> list[Clause]:
-    """The scenario's clauses plus every definition and general exclusion or condition, in policy order."""
+    """The scenario's clauses plus every definition, general exclusion or condition and claim condition, in policy order."""
     wanted = set(scenario.clause_ids)
     return [
         c for c in clause_map.clauses

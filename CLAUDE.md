@@ -39,7 +39,7 @@ Trust principle: never hide where an answer came from or how sure it is. Show th
 - Clause ids are the policy's own numbers ("4.2", "Section 16"). If a policy has no numbers, the Reader makes a stable slug from the heading ("travel-delay"), unique within the policy.
 - Optional add-ons: if the Trip parser finds an add-on in the trip text (`add_ons`), lawyers treat it as bought; otherwise an outcome that depends on an add-on is `depends`.
 - Text: `clause.text` keeps the policy wording for display (NFKC only, in `pdf.py`). Quote matching uses `app.text.normalise_for_match` on both sides (quotes, dashes, hyphens, whitespace, case).
-- Send each agent only the clauses it needs (the scenario's clauses plus definitions and general exclusions), not the whole policy.
+- Send each agent only the clauses it needs (the scenario's clauses plus definitions, general exclusions and claim conditions, D35), not the whole policy.
 - One failing scenario must not stop the run; mark that scene `incomplete` and continue.
 - The Scriptwriter lists scenarios most likely first. More than 6 is not an error: code keeps the first 6 with no extra call. Fewer than 4 fails validation and is re-asked.
 - Write or update tests for the verifier, PDF checks and replay with every change to them.
