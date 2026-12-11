@@ -124,11 +124,13 @@ Required Verifier test cases (write these first, from the policy, not from the i
 - Disputed scenes show each lawyer's own deciding quote (their first non-definition citation): the clause name in their bubble, and the quote highlighted in a card on their side. Vague scenes show the shared clause as a policy page with the quote highlighted. Both end with the insurer question (with a copy button) and the clause chips.
 - For a conflict, code checks that the insurer question names both amounts from the `conflict_note`; if it doesn't, the question is rebuilt from the note.
 - Clause names hide the Reader's suffixes: "Section 19-benefit-1" shows as "Section 19".
-- Every scene has a "Read more" drawer with the full clause text and, for disputes, the full arguments.
-- Pages are always PDF pages (from the `--- page N ---` markers), never the policy's printed page numbers. The drawer labels them "PDF page 19", and the label is a link that opens the uploaded PDF at that page (`#page=19`).
+- Every scene has a "Read more" drawer (a modal dialog: focus stays inside, Esc closes it and focus returns) with the run labels, the full clause text, both lawyers' full arguments on disputed and vague scenes (their own estimates labelled as theirs), and any rejected citation (role, clause, problem).
+- Pages are always PDF pages (from the `--- page N ---` markers), never the policy's printed page numbers. The drawer labels them "PDF page 19", and the label is a link that opens the PDF at that page (`#page=19`), only when the PDF's hash matches the run's `pdf_sha256` (the uploaded file in this browser, or the committed DemoSure PDF); otherwise it is plain text, with "(PDF not stored, for privacy)" in the drawer when the run has a hash, and no note when it has none (D32).
 - Scenes play in trip order by `day` (D30); the result data keeps the Scriptwriter's likelihood order.
 - Clause chips: benefit clauses first, definitions last. Definitions are named by their term ('Definition: "you"'), never by the Reader's internal id. A not covered verdict shows its deciding quote in one line under the verdict, with its clause.
 - Player controls: next/back, scene dots, autoplay (pauses on disputed, vague and depends scenes, which ask the user to act; D25), arrow keys.
+  - The pause hint fits the outcome: "Your turn: ask the insurer the question above" (disputed, vague) or "Your turn: answer the question above" (depends).
+  - Keys: ← → change scene (ignored while the drawer is open), Space toggles autoplay (ignored when a button, link or field has focus), Esc closes the drawer.
 
 ## Scene kit scope (build in this order)
 1. Minimal kit first: 2 backgrounds (generic travel/city, generic indoor), traveller with 3 poses (standing, hurt/worried, happy), simple advocate and insurer figures, checker, scale and magnifier props, all callouts.

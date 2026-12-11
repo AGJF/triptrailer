@@ -233,7 +233,7 @@ Key decisions made while building TripTrailer: the options considered, what was 
 ## D23. "Not covered on your plan" comes before vague, disputed and depends
 
 - **Date:** 2026-12-10
-- **Found in a spec review** (a second AI flagged it; I checked it and decided the fix): `not_covered_on_plan` was rule 7, after vague, disputed and depends. If one lawyer wrongly said "covered" on a benefit the plan excludes, the scene showed ⚖ Disputed; if they agreed but one added a condition, it showed ❓ Depends on you.
+- **Found in a spec review** (a second AI flagged it; I checked it and decided the fix): `not_covered_on_plan` was rule 7, after vague, disputed and depends. If one lawyer wrongly said "covered" on a benefit the plan excludes, the scene showed ⚖ Disputed; if they agreed but one added a condition, it showed ? Depends on you.
 - **Chosen:** move it to rule 3, right after `incomplete` and `unverified`.
 - **Why:** "Not Covered" in the plan table is a fact from the policy, not an argument, so no argument can outweigh it.
 - **Cost:** none found; it relies on the Reader's `not_covered_on_plan` flag being right, which the numbers pass and its checklist already test.
@@ -310,6 +310,18 @@ Key decisions made while building TripTrailer: the options considered, what was 
   - The "If not" line stays: "it may not be covered; check the clause".
 - **Why:** money is computed in code, never trusted from the LLM, and the same rule gives the same label whether or not the scene depends on a question.
 - **Cost:** the payout's own notes (limits, allowance) are not shown on a Depends scene.
+
+## D32. PDF page links open only the exact PDF the run read, matched by hash
+
+- **Date:** 2026-12-11
+- **Context:** every "PDF page N" should open the policy at that page, but uploaded PDFs are never saved on the server (privacy rule), so the server has no copy of a real policy to link to.
+- **Options considered:** A. save uploads on the server to serve them; B. keep the uploaded file in the browser and link to its in-memory copy; C. no links.
+- **Chosen:** B, matched by SHA-256. Each run's result records `pdf_sha256`. The browser keeps the uploaded file as an object URL with its hash, and revokes the old URL when a new PDF is uploaded.
+  - A link opens the uploaded file only if its hash matches the run.
+  - It opens the committed DemoSure PDF (`/api/sample-policy.pdf`; `/api/health` gives its hash) only if the run's hash matches demosure.pdf. The run label (`source: seeded`) is not used, so a replay of a different or edited policy never opens the wrong document.
+  - Otherwise the page shows as plain text. A real-policy replay (a hash but no matching file) adds "(PDF not stored, for privacy)"; the replay screen has no upload, so the note explains rather than asks. Recordings made before D32 and test fixtures have no hash, so they show just "PDF page 2" until re-recorded.
+- **Why:** nothing new is stored, and a link can never point at the wrong document.
+- **Cost:** a replay of a real policy has no links unless the same PDF was uploaded in that browser session.
 
 # Not built (and why)
 
