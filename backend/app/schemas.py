@@ -270,6 +270,14 @@ def _upgrade_fixes(fixes: list) -> list:
     return upgraded
 
 
+class IfYes(BaseModel):
+    """What a Depends scene becomes if the traveller's answer is yes, worked out by the Verifier (D31)."""
+
+    outcome: LawyerOutcome
+    payout_sgd: Money | None = None
+    you_pay_sgd: Money | None = None
+
+
 class VerifiedScene(BaseModel):
     scenario: Scenario
     outcome: SceneOutcome
@@ -286,6 +294,7 @@ class VerifiedScene(BaseModel):
     citation_fixes: list[CitationFix] = Field(
         default_factory=list, description="Citation problems the Verifier caught and sent back to a lawyer"
     )
+    if_yes: IfYes | None = None
 
 
 # Director (LLM writes only words and kit ids)
@@ -355,6 +364,7 @@ class Scene(BaseModel):
     dispute: Dispute | None = None
     unverified_reason: UnverifiedReason | None = None
     citation_fixes: list[CitationFix] = Field(default_factory=list)
+    if_yes: IfYes | None = None
 
     @field_validator("citation_fixes", mode="before")
     @classmethod

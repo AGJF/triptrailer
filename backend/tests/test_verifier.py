@@ -116,7 +116,8 @@ def test_invalid_citation_after_retry_is_unverified():
     adv, ins = verdict("advocate", "covered", [("9.9", "made up")]), verdict("insurer", "covered", MEDICAL)
     scene = verify_scene(scenario(1500), adv, ins, DEMOSURE)
     assert (scene.outcome, scene.unverified_reason) == ("unverified", "citation")
-    assert any("9.9" in n for n in scene.verifier_notes)
+    assert scene.verifier_notes == [
+        "The advocate cited clause 9.9, which is not in your policy, even after a retry, so this answer is hidden."]
 
 
 def test_both_flag_vague_wording():
@@ -139,6 +140,7 @@ def test_singlife_s19_contradiction_is_vague_with_both_numbers():
     assert (scene.outcome, scene.label) == ("vague", "Policy gives two different limits")
     assert scene.payout_sgd is None
     assert any("S$600" in n and "S$700" in n for n in scene.verifier_notes)
+    assert scene.verifier_notes[0].startswith("Section 19: ")
 
 
 def test_lawyers_disagree_is_disputed():
@@ -174,6 +176,31 @@ def test_covered_vs_partial_without_computable_payout_keeps_the_cautious_label()
 def test_agreed_but_depends_on_a_fact():
     adv, ins = both("covered", MEDICAL, depends_on="Were you treated for asthma in the last 12 months?")
     assert verify_scene(scenario(1500), adv, ins, DEMOSURE).outcome == "depends"
+
+
+def test_depends_works_out_the_payout_if_the_answer_is_yes():
+    adv, ins = both("covered", MEDICAL, depends_on="Were you treated for asthma in the last 12 months?")
+    scene = verify_scene(scenario(1500), adv, ins, DEMOSURE)
+    assert scene.outcome == "depends"
+    assert scene.payout_sgd is None and scene.you_pay_sgd is None
+    assert (scene.if_yes.outcome, scene.if_yes.payout_sgd, scene.if_yes.you_pay_sgd) == ("covered", 1400, 100)
+
+
+def test_depends_if_yes_label_comes_from_the_payout_not_the_lawyers():
+    cites = [("9.1", "We will pay outpatient treatment up to $2,000.")]
+    adv, ins = both("covered", cites, depends_on="Were you on a marked trail?")
+    scene = verify_scene(scenario(2500, clause_ids=["9.1"]), adv, ins, DEMOSURE)
+    assert (scene.if_yes.outcome, scene.if_yes.payout_sgd, scene.if_yes.you_pay_sgd) == ("partial", 2000, 500)
+
+
+def test_depends_without_a_computable_payout_keeps_the_cautious_label():
+    cites = [("baggage", "baggage or personal belongings are stolen or accidentally damaged")]
+    adv = verdict("advocate", "covered", cites, depends_on="Was the phone with you when it was taken?")
+    ins = verdict("insurer", "partial", cites, depends_on="Was the phone with you when it was taken?")
+    scene = verify_scene(scenario(1400, age=30, clause_ids=["baggage"]), adv, ins, FWD_BUSINESS)
+    assert scene.outcome == "depends"
+    assert (scene.if_yes.outcome, scene.if_yes.payout_sgd) == ("partial", None)
+    assert scene.verifier_notes == []
 
 
 def test_disputed_beats_depends():

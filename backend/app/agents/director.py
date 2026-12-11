@@ -6,9 +6,11 @@ builds a plain scene from the scenario so the trailer still plays.
 """
 
 import json
+import re
 
 from app.llm import LLMClient, LLMError
 from app.prompt_loader import load_prompt
+from app.text import AMOUNT
 from app.schemas import (
     ClauseMap,
     ClauseRef,
@@ -89,6 +91,15 @@ def fallback_direction(vs: VerifiedScene, destination: str) -> DirectorOutput:
     )
 
 
+def conflict_question(question: str, conflict_note: str) -> str:
+    """The insurer question for a conflict must name both amounts; if the Director's doesn't, build one."""
+    amounts = AMOUNT.findall(conflict_note)
+    if amounts and all(a in question for a in amounts):
+        return question
+    note = re.sub(r"\s+", " ", conflict_note).strip()
+    return _short(f"My policy gives two different limits. {note} Which limit applies to my claim?", 200)
+
+
 def assemble_scene(vs: VerifiedScene, d: DirectorOutput, clause_map: ClauseMap, destination: str) -> Scene:
     """Combine the Verifier's facts (outcome, money, clauses) with the Director's words."""
     refs: dict[str, ClauseRef] = {}
@@ -101,6 +112,9 @@ def assemble_scene(vs: VerifiedScene, d: DirectorOutput, clause_map: ClauseMap, 
     dispute = None
     if vs.outcome in DEBATE_OUTCOMES and d.dispute and vs.advocate and vs.insurer:
         dispute = Dispute(**d.dispute.model_dump(), advocate=vs.advocate, insurer=vs.insurer)
+        conflict = next((c.conflict_note for c in map(clause_map.get, refs) if c and c.conflict_note), None)
+        if vs.outcome == "vague" and conflict:
+            dispute.insurer_question = conflict_question(dispute.insurer_question, conflict)
     depends_on = next((v.depends_on for v in (vs.advocate, vs.insurer) if v and v.depends_on), None)
     notes = list(vs.verifier_notes)
     if clause_map.numbers_fallback:
@@ -117,5 +131,5 @@ def assemble_scene(vs: VerifiedScene, d: DirectorOutput, clause_map: ClauseMap, 
         do_now=[] if vs.outcome in ("not_covered", "unverified", "incomplete") else d.do_now,
         depends_on=depends_on if vs.outcome == "depends" else None,
         notes=notes, dispute=dispute,
-        unverified_reason=vs.unverified_reason, citation_fixes=vs.citation_fixes,
+        unverified_reason=vs.unverified_reason, citation_fixes=vs.citation_fixes, if_yes=vs.if_yes,
     )

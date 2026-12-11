@@ -7,8 +7,8 @@ import math
 
 from rapidfuzz import fuzz
 
-from app.schemas import CitationFix, Clause, ClauseMap, Scenario, Verdict, VerifiedScene
-from app.text import normalise_for_match
+from app.schemas import CitationFix, Clause, ClauseMap, IfYes, Scenario, Verdict, VerifiedScene
+from app.text import clause_name, normalise_for_match
 
 QUOTE_MIN_RATIO = 90
 PAYOUT_TOLERANCE = 0.05
@@ -107,6 +107,39 @@ def compute_payout(clause: Clause, scenario: Scenario, notes: list[str]) -> floa
     return max(0.0, payout)
 
 
+def _rejected_note(problem: CitationFix) -> str:
+    """Why a scene couldn't be verified, written for the traveller."""
+    name = clause_name(problem.clause_id)
+    cited = (f"{name.lower() if name.startswith('Clause') else name}, which is not in your policy"
+             if problem.problem == "no_such_clause" else f"words that are not in {name}")
+    who = "The advocate" if problem.role == "advocate" else "The insurer's lawyer"
+    return f"{who} cited {cited}, even after a retry, so this answer is hidden."
+
+
+def _label(cost: float, payout: float, excess: float) -> str:
+    """Covered when the insurer pays everything, or everything but the excess; otherwise partial."""
+    shortfall = cost - payout
+    return "covered" if shortfall <= 0 or (excess and shortfall <= excess) else "partial"
+
+
+def _if_yes(agreed: str, benefit: Clause | None, cited: list[Clause], scenario: Scenario) -> IfYes:
+    """Rule 9's payout logic, run as if the traveller answered yes (D31).
+
+    With no computable payout (no benefit clause, item-type limits, no amount, or $0) only the
+    cautious lawyer label is given. Its notes are dropped: a Depends scene shows amounts only in
+    its "If yes" line.
+    """
+    if agreed == "not_covered":
+        return IfYes(outcome="not_covered")
+    varying = any(c.limits_note for c in cited)
+    payout = None if benefit is None or varying else compute_payout(benefit, scenario, [])
+    if not payout:
+        return IfYes(outcome=agreed)
+    cost = scenario.estimated_cost_sgd
+    return IfYes(outcome=_label(cost, payout, benefit.excess_sgd or 0), payout_sgd=payout,
+                 you_pay_sgd=max(0.0, cost - payout))
+
+
 def _scene(scenario: Scenario, advocate, insurer, outcome: str, notes: list[str], **money) -> VerifiedScene:
     return VerifiedScene(scenario=scenario, outcome=outcome, advocate=advocate, insurer=insurer,
                          verifier_notes=notes, **money)
@@ -126,7 +159,7 @@ def verify_scene(
     # 2. A citation is still invalid after the re-ask.
     problems = check_citations(advocate, clause_map) + check_citations(insurer, clause_map)
     if problems:
-        return _scene(scenario, advocate, insurer, "unverified", [p.message for p in problems],
+        return _scene(scenario, advocate, insurer, "unverified", [_rejected_note(p) for p in problems],
                       unverified_reason="citation")
 
     cited = _cited(advocate, clause_map) + _cited(insurer, clause_map)
@@ -136,13 +169,13 @@ def verify_scene(
     # 3. The benefit is "Not Covered" on the chosen plan: a fact from the policy table, so it
     # beats any argument, dispute or condition.
     if benefit is not None and benefit.not_covered_on_plan:
-        notes.append(f"Not covered on your {clause_map.plan or 'chosen'} plan (clause {benefit.id}).")
+        notes.append(f"Not covered on your {clause_map.plan or 'chosen'} plan ({clause_name(benefit.id)}).")
         return _scene(scenario, advocate, insurer, "not_covered", notes, payout_sgd=0, you_pay_sgd=cost)
 
     # 4. Vague: the policy's words or numbers can't settle it.
     conflict = next((c for c in cited if c.conflict_note), None)
     if conflict is not None:
-        notes.append(f"Clause {conflict.id}: {conflict.conflict_note}")
+        notes.append(f"{clause_name(conflict.id)}: {conflict.conflict_note}")
         return _scene(scenario, advocate, insurer, "vague", notes, label="Policy gives two different limits")
     if advocate.wording_unclear and insurer.wording_unclear:
         return _scene(scenario, advocate, insurer, "vague", notes, label="Vague policy")
@@ -153,17 +186,18 @@ def verify_scene(
     if len(pays) > 1:
         return _scene(scenario, advocate, insurer, "disputed", notes)
 
-    # 6. They agree, but the answer hinges on a fact the traveller knows.
-    if advocate.depends_on or insurer.depends_on:
-        return _scene(scenario, advocate, insurer, "depends", notes)
-
     # If they split covered/partial and no payout can be computed, keep the cautious label.
     agreed = advocate.outcome if advocate.outcome == insurer.outcome else "partial"
+
+    # 6. They agree, but the answer hinges on a fact the traveller knows. The scene shows no money
+    # itself; if_yes says what happens if the answer is yes.
+    if advocate.depends_on or insurer.depends_on:
+        return _scene(scenario, advocate, insurer, "depends", notes, if_yes=_if_yes(agreed, benefit, cited, scenario))
 
     # 7. Per-item limits that vary by item type: keep the label, compute nothing.
     varying = next((c for c in cited if c.limits_note), None)
     if varying is not None:
-        notes.append(f"Limit depends on item type, see clause {varying.id}: {varying.limits_note}")
+        notes.append(f"Limit depends on item type, see {clause_name(varying.id)}: {varying.limits_note}")
         return _scene(scenario, advocate, insurer, agreed, notes)
 
     # 8. Both say not covered.
@@ -190,12 +224,7 @@ def verify_scene(
         if claimed is not None and abs(claimed - payout) > PAYOUT_TOLERANCE * payout:
             notes.append(f"The {lawyer.role}'s estimate (${claimed:,.0f}) differs from the policy's numbers (${payout:,.0f}).")
 
-    shortfall = cost - payout
-    if shortfall <= 0:
-        outcome = "covered"
-    elif excess and shortfall <= excess:
-        outcome = "covered"
+    outcome = _label(cost, payout, excess)
+    if outcome == "covered" and cost - payout > 0:
         notes.append(f"You pay ${excess:,.0f} excess.")
-    else:
-        outcome = "partial"
     return _scene(scenario, advocate, insurer, outcome, notes, **money)

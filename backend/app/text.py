@@ -42,3 +42,13 @@ def normalise_for_match(text: str) -> str:
     text = re.sub(r"-\s*", "", text)
     text = _SPACES.sub(" ", text)
     return text.strip().casefold()
+
+
+_NAMED_PART = re.compile(r"(?:section|part|chapter|clause)\s+[\w.]+", re.IGNORECASE)
+AMOUNT = re.compile(r"S?\$[\d,]+(?:\.\d+)?")
+
+
+def clause_name(clause_id: str) -> str:
+    """A clause id as the traveller reads it: "Clause 4.3", or "Section 19" for "Section 19-benefit-1"."""
+    named = _NAMED_PART.match(clause_id)
+    return named.group(0) if named else f"Clause {clause_id}"
