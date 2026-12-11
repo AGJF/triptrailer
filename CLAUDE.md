@@ -116,7 +116,7 @@ Required Verifier test cases (write these first, from the policy, not from the i
 - The "checker" character is only the visual form of the Verifier. It is not an agent and makes no LLM calls.
 - The Director only picks kit items by id and writes the caption, claim steps and debate text. The setting line ("Day 3 · Niseko") is built in code from the scenario day and trip destination. Never generate images or SVG with the LLM at runtime.
 - Unknown background, pose or prop ids fall back to a generic one; the player must never crash.
-- Text limits are enforced in the schema: caption ≤ 60 chars, speech bubble ≤ 50 chars, do-now step ≤ 60 chars.
+- Text limits are enforced in the schema: caption ≤ 60 chars, speech bubble ≤ 50 chars, do-now step ≤ 60 chars. If the Director's answer still breaks a limit after the re-ask, code shortens the text at a word boundary and keeps every valid field; only broken fields fall back (D36).
 - Trip scene beats: background → character enters → event → verdict callout → money bar → clause chip → do-now callout.
 - Disputed scene beats: clause page with the ambiguous phrase highlighted → Advocate bubble (scale tips left) → Insurer bubble (scale tips right) → checker verifies both quotes, scale settles level, "Disputed" → traveller sends the insurer question. If either lawyer gave `depends_on`, show it in the dispute card ("It may depend on: …").
 - Vague policy scene beats: clause page with the vague phrase highlighted → both lawyers shrug → "Vague policy" → traveller sends the insurer question.

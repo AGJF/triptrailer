@@ -10,13 +10,17 @@ Singapore travellers buy travel insurance but rarely read the policy wording, be
 
 Generic summaries don't help, because they only turn long text into shorter text, so people who don't like reading still won't read it. Turning words into animated scenes helps people who skip long documents actually understand whether their insurance has gaps or other issues.
 
+## Status
+
+Works end to end on English, text-based Singapore travel policies in SGD. Tested on 2 real policies (Singlife Plus, FWD Business) and 1 fictional one (DemoSure). Scanned PDFs, other languages and other currencies are not supported.
+
 ## Demo
 
 Video: _to be added_.
 
 No API key? Run it (below) and press **Watch a sample trip**: a recorded real run on the fictional DemoSure policy, with smart lawyers and a demo fault switched on (labels REPLAY · SEEDED · INJECTED FAULT). Trip: "Niseko 1 week with my 66-year-old mum, skiing on resort trails; we take a Grab to Changi for the flight." It shows the checker rejecting a made-up clause 9.9 and the lawyer retrying (Mum's fall on a marked trail, covered, you pay the $100 excess), a weather delay (partly covered, $100), a phone stolen from a ski lodge table (not covered: an unattended valuable) and an evacuation after a fracture (covered).
 
-Sample trip chosen to exercise the policy's traps; best of 2 runs. The other run had a Disputed scene, but the Director's text failed validation twice, so every scene fell back to plain code-written text. The sample is a showcase; the evidence is the evaluation below. To see a Disputed scene live, try "skiing inside the resort but off the marked trails".
+Sample trip chosen to exercise the policy's traps; best of 2 runs. The other run had a Disputed scene, but the Director's text failed validation twice, so every scene fell back to plain code-written text (fixed since: the valid parts are now kept, D36). The sample is a showcase; the evidence is the evaluation below. To see a debate scene live, try "skiing inside the resort but off the marked trails": it may show Disputed or Vague. With smart lawyers our eval got Vague, because both lawyers flagged the wording.
 
 ## How it works
 
@@ -41,8 +45,8 @@ Sample trip chosen to exercise the policy's traps; best of 2 runs. The other run
 | ✗ Not covered | The policy pays nothing |
 | ? Depends on you | The answer hinges on something you do, e.g. skiing on marked trails |
 | ⚖ Disputed | The two lawyers disagree; the app drafts a question for your insurer |
-| ≈ Vague policy | Both lawyers say the wording itself is unclear; the app drafts a question for your insurer |
-| ! Couldn't verify | An agent cited a clause that doesn't exist, or the numbers contradicted each other, so the answer is hidden rather than risk a wrong one |
+| ≈ Vague policy | Both lawyers say the wording itself is unclear, or the policy states two different numbers for the same limit (shown as "Policy gives two different limits"); the app drafts a question for your insurer |
+| ! Couldn't verify | An agent's citation failed the check even after a retry, the lawyers said covered but the policy's numbers give $0, or no benefit clause was cited, so the answer is hidden rather than risk a wrong one |
 | … Couldn't finish | A timeout or rate limit; the other scenes still play |
 
 Every amount shows the estimate, limit and excess behind it, and every outcome links to the exact clause and page.
@@ -55,8 +59,15 @@ Every amount shows the estimate, limit and excess behind it, and every outcome l
 
 ## Collaboration failure
 
-1. **Invalid citation:** an agent cites a clause that doesn't exist → the Verifier rejects it → that agent is re-asked with the Verifier's notes.
-2. **Disagreement:** the Advocate and the Insurer's lawyer reach different outcomes → the scene becomes **Disputed** → the app drafts a question to ask the insurer.
+**The failure: fast lawyers overreached on plain exclusions.** With the fast model, the Advocate sometimes argued past words that plainly applied. It claimed clause 4.1's $500 per-item limit for a phone it had just agreed was an unattended valuable (4.3 with the definition in 1.6), and argued around 1.3's plain words for Dad's daily diabetes medication ("the hospital stay is a separate acute event"), though 1.3 counts any medication in the 12 months before the trip.
+
+**How it was detected:** the second agent caught it. The Insurer's lawyer said not covered, so the Verifier showed **Disputed**, with both arguments and a question for the insurer, instead of a wrong Covered. `eval/lawyer_compare.py` then measured it on three not-covered trap cases: fast lawyers overreached 4/18 times ([results](eval/lawyer_results.md)).
+
+**How it was resolved:** honesty rules in the lawyer prompt (arguments may only rely on what the quoted words say; an exception only applies to its own clause), a code fix that stops showing the lawyers an empty add-on list, which had prompted an invented "winter sports add-on" argument (D20), and smart lawyers for runs that must be right: 0/18 overreaches. **Residue:** fast lawyers still overreach, so they are the cheap default and the smart model is used for the live demo.
+
+**A second example: an information gap between agents.** The single-agent eval found that the lawyers never saw the policy's claim conditions, because only sections named "general exclusions/conditions" were passed on. Clause 8.3 (treatment over $2,000 needs pre-approval, except in an emergency) was invisible to them, so both agreed on Covered for a case that hinges on it. Fixed in D35: claim conditions now go to both lawyers.
+
+**Demoed with an injected fault: the citation retry.** With `FORCE_FAULT=bad_citation`, the Advocate's first answer cites a clause that doesn't exist (9.9); the Verifier rejects it, the Advocate is re-asked with the Verifier's notes, and the scene plays ✗ → retry → ✓. This fault is forced on purpose (labelled INJECTED), so it shows the mechanism, not a failure the model made on its own.
 
 ## Validation
 
@@ -65,7 +76,7 @@ Every amount shows the estimate, limit and excess behind it, and every outcome l
 | Reader on real policies | 10 hand-checked items per policy (amounts, excesses, exclusions, definitions), `eval/reader_compare.py`, [results](eval/reader_results.md) | Singlife Plus **10/10**, FWD Business **10/10**; rejected designs scored 0/10, 0/10 and 7/10 | REAL |
 | Single agent vs multi-agent | 13 human-labelled DemoSure cases, 3 runs each: one smart call given the whole policy vs the debate + Verifier on the same scenario, `npm run eval`, [results](eval/agents_results.md) | Strict score (outcome equals the label): single **30/39** (US$0.53), multi with smart lawyers **24/39** (US$1.26), multi with fast lawyers 25/39 (US$0.14). Arguable cases shown as uncertain: single **6/15**, multi-smart **12/15**, multi-fast 9/15. Payouts right on every labelled case in all three; no invalid citation shown | SEEDED |
 | Lawyer honesty, fast vs smart (D20) | Not-covered trap cases from the human-labelled `eval/ground_truth.yaml`, 3 runs each, debate step only, `eval/lawyer_compare.py`, [results](eval/lawyer_results.md) | Fast: 5/9 scenes correct, 4/18 lawyer overreaches. Smart: 9/9, 0/18, at about 9x the cost | SEEDED |
-| Verifier and payout maths | 40 pytest cases written from the policy wording (excess first, time blocks, age caps, plan tables, conflicts) | All pass (192 backend tests in total) | SEEDED + REAL policy numbers |
+| Verifier and payout maths | 40 pytest cases written from the policy wording (excess first, time blocks, age caps, plan tables, conflicts) | All pass (200 backend tests in total) | SEEDED + REAL policy numbers |
 | Invalid citation recovery | `FORCE_FAULT=bad_citation`: the Advocate's first answer cites a clause that doesn't exist | Rejected by the Verifier, re-asked, recovered; the scene plays ✗ → retry → ✓ | INJECTED |
 | Offline sample | `runs/sample/` replayed with no API key | Plays end to end with no API key | REPLAY |
 
@@ -87,6 +98,7 @@ Labels: **REAL** = real users or real policies · **SEEDED** = fictional data I 
 - **Per-item limits that differ by item type** (e.g. FWD laptop vs phone vs jewellery). The overall cap and the limits are shown as text, never a confidently wrong number.
 - **Comparison mode (two policies side by side).** Deferred to protect the core; run one trip on two policies instead.
 - **User testing with real people.** Time; validated on real policies and labelled cases instead.
+- **Policies in other currencies.** Amounts are stored as SGD.
 - **CI.** Tests, lint and typecheck run locally (`npm run test`, `npm run lint`), not on every push.
 
 Full list with reasons: [docs/decisions.md](docs/decisions.md#not-built-and-why).
@@ -111,6 +123,7 @@ These were written by Claude Code and found by Claude Code while testing, not by
 - The frontend fallback route served any file on the server, so `/..%2F.env` could return the API key. Found while debugging screenshots; fixed by refusing paths outside the build folder, with a regression test.
 - Reopening an older recorded run crashed the player, because the result file was sent as saved and lacked fields added later. Fixed by loading it through the `RunResult` schema, with a regression test.
 - When Gemini stayed busy during upload, the final error still said "The AI service is busy. Retrying…" although nothing was retrying. Found while checking old recordings; the upload now ends with the same overloaded message as a run, with regression tests for both.
+- While recording the sample, the Director broke a length limit twice (one speech bubble over 50 characters), and the code threw its whole answer away, so every scene lost its art and wording and showed each claim step twice, cut off mid-word. Now over-long text is shortened at a word boundary, only the broken fields fall back, and repeated steps are dropped (D36), with tests.
 
 ### Tools and libraries
 
@@ -163,4 +176,4 @@ npm run lint       # typecheck + ESLint
 
 TripTrailer explains insurance documents. It is not financial or legal advice. Always confirm coverage with your insurer.
 
-Only public policy documents and the fictional DemoSure policy are used. The free Gemini tier may use prompts to improve Google's products, so don't upload a personal policy.
+Only public policy documents and the fictional DemoSure policy are used. The free Gemini tier may use prompts to improve Google's products, so don't upload a personal policy. The paid tier does not use prompts to improve Google's products.
