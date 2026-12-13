@@ -16,7 +16,7 @@ Works end to end on English, text-based Singapore travel policies in SGD. Tested
 
 ## Demo
 
-Video: _to be added_.
+Video: https://youtu.be/4K9dMHJRSlU
 
 No API key? Run it (below) and press **Watch a sample trip**: a recorded real run on the fictional DemoSure policy, with smart lawyers and a demo fault switched on (labels REPLAY · SEEDED · INJECTED FAULT). Trip: "Niseko 1 week with my 66-year-old mum, skiing on resort trails; we take a Grab to Changi for the flight." It shows the checker rejecting a made-up clause 9.9 and the lawyer retrying (Mum's fall on a marked trail, covered, you pay the $100 excess), a weather delay (partly covered, $100), a phone stolen from a ski lodge table (not covered: an unattended valuable) and an evacuation after a fracture (covered).
 
