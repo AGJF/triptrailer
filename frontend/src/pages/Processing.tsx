@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Card, ErrorBox, LabelBadges, Page, Title } from "../components/ui";
 import { openEvents } from "../lib/api";
 import { OUTCOME_STYLE } from "../lib/outcomes";
+import { Prop } from "../scenes/kit/props";
 import type { Outcome, RunEvent, RunLabels, RunResult, Stage } from "../lib/types";
 
 /** Each step of the run as a day on a film set: a funny title, the real work, and set chatter. */
-const STAGES: { id: Stage; emoji: string; title: string; work: string; chatter: string[] }[] = [
+const STAGES: { id: Stage; icon: string; title: string; work: string; chatter: string[] }[] = [
   {
-    id: "reader", emoji: "📜", title: "Learning the lines",
+    id: "reader", icon: "receipt", title: "Learning the lines",
     work: "The Reader copies every clause of your policy word for word, then reads the plan tables.",
     chatter: [
       "Highlighting the fine print…", "Counting every “unless” and “except”…", "Squinting at the plan tables…",
@@ -16,7 +17,7 @@ const STAGES: { id: Stage; emoji: string; title: string; work: string; chatter: 
     ],
   },
   {
-    id: "trip_parser", emoji: "🎭", title: "Casting the stars",
+    id: "trip_parser", icon: "passport", title: "Casting the stars",
     work: "The Trip parser works out who's travelling, where, for how long, and what you'll do.",
     chatter: [
       "Calling your agent…", "Checking everyone's age…", "Packing the luggage…",
@@ -24,7 +25,7 @@ const STAGES: { id: Stage; emoji: string; title: string; work: string; chatter: 
     ],
   },
   {
-    id: "scriptwriter", emoji: "✍️", title: "Writing the plot twists",
+    id: "scriptwriter", icon: "plane", title: "Writing the plot twists",
     work: "The Scriptwriter picks what's most likely to go wrong on this trip, with every deciding detail.",
     chatter: [
       "Brainstorming what could go wrong…", "Thinking about your destination…", "Adding a dramatic flight delay…",
@@ -32,7 +33,7 @@ const STAGES: { id: Stage; emoji: string; title: string; work: string; chatter: 
     ],
   },
   {
-    id: "debates", emoji: "⚖️", title: "Lights, camera… objection!",
+    id: "debates", icon: "scale", title: "Lights, camera… objection!",
     work: "Two AI lawyers argue every scene: one for you, one for the insurer. Both must quote your policy.",
     chatter: [
       "The advocate clears their throat…", "The insurer flips through the exclusions…", "“Objection! Quote the clause, please.”",
@@ -40,7 +41,7 @@ const STAGES: { id: Stage; emoji: string; title: string; work: string; chatter: 
     ],
   },
   {
-    id: "verifier", emoji: "🔍", title: "Checking the stunts",
+    id: "verifier", icon: "magnifier", title: "Checking the stunts",
     work: "The Verifier (code, no AI) checks every quote exists in your policy and calculates the money.",
     chatter: [
       "Is every quoted clause real?…", "Matching each quote word for word…", "Doing the maths. No AI allowed…",
@@ -48,7 +49,7 @@ const STAGES: { id: Stage; emoji: string; title: string; work: string; chatter: 
     ],
   },
   {
-    id: "director", emoji: "🎬", title: "Final cut",
+    id: "director", icon: "camera", title: "Final cut",
     work: "The Director turns each verified scene into a moment of your trailer.",
     chatter: [
       "Choosing the best angle…", "Picking the backgrounds…", "Trimming the captions to fit…",
@@ -181,10 +182,12 @@ export function Processing({ source, labels, onDone, onBack, onSample }: Props) 
                 <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
                   <Clapperboard scene={currentIndex + 1} take={takes[current.id] ?? 1} />
                   <div className="min-w-0 flex-1">
-                    <p className="font-display text-[40px] leading-none tracking-wide sm:text-[52px]">
-                      <span aria-hidden>{current.emoji} </span>
-                      {current.title}
-                    </p>
+                    <div className="flex items-center gap-4">
+                      <svg viewBox="-80 -80 160 160" className="h-12 w-12 shrink-0 sm:h-16 sm:w-16" aria-hidden>
+                        <Prop id={current.icon} />
+                      </svg>
+                      <p className="min-w-0 font-display text-[40px] leading-[1.1] tracking-wide sm:text-[52px]">{current.title}</p>
+                    </div>
                     <p className="mt-2 text-base text-muted">{current.work}</p>
                     {!error && <Chatter key={current.id} lines={current.chatter} />}
                   </div>
@@ -255,7 +258,7 @@ function Chatter({ lines }: { lines: string[] }) {
     return () => clearInterval(timer);
   }, [lines]);
   return (
-    <div className="mt-4 h-8 overflow-hidden" aria-live="polite">
+    <div className="mt-4 min-h-12" aria-live="polite">
       <AnimatePresence mode="wait">
         <motion.p
           key={index}
@@ -263,7 +266,7 @@ function Chatter({ lines }: { lines: string[] }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -16 }}
           transition={{ duration: 0.3 }}
-          className="text-xl italic text-gold"
+          className="pb-1 text-xl italic leading-normal text-gold"
         >
           {lines[index]}
         </motion.p>

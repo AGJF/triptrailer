@@ -140,8 +140,10 @@ export function SceneView({ scene, onFinished, freezeAtBeat, pdfLink = () => NO_
           )}
 
           {checker && <CheckerNote state={checker} rejected={rejectionText(scene.citation_fixes[0])} verified={verified} centred={debate}
-            retrying={shown("lawyer_retries") && !shown("citation_accepted")} />}
+            retrying={shown("lawyer_retries") && !shown("citation_accepted")} placement="stage" />}
         </div>
+        {checker && <CheckerNote state={checker} rejected={rejectionText(scene.citation_fixes[0])} verified={verified} centred={debate}
+          retrying={shown("lawyer_retries") && !shown("citation_accepted")} placement="below" />}
 
         <motion.p initial={false} animate={{ opacity: captionShown ? 1 : 0, y: captionShown ? 0 : 16 }}
           transition={{ duration: 0.3 }} aria-hidden={!captionShown}
@@ -198,9 +200,12 @@ export function SceneView({ scene, onFinished, freezeAtBeat, pdfLink = () => NO_
   );
 }
 
-/** What the checker is saying while it checks a citation. */
-function CheckerNote({ state, rejected, retrying, verified, centred }: {
+/** What the checker is saying while it checks a citation. It never covers a character: from the sm
+ * breakpoint it sits in the floor strip below the ground line, and on phones, where that strip is
+ * too thin, it sits under the picture instead. */
+function CheckerNote({ state, rejected, retrying, verified, centred, placement }: {
   state: CheckerState; rejected: string; retrying: boolean; verified: boolean; centred: boolean;
+  placement: "stage" | "below";
 }) {
   const text = verified ? "✓ Both quotes are in your policy" : retrying ? "↻ The lawyer tries again with a real clause…"
     : state === "reject" ? rejected : state === "accept" ? "✓ Found in your policy" : "Checking the quote…";
@@ -208,8 +213,9 @@ function CheckerNote({ state, rejected, retrying, verified, centred }: {
     : state === "accept" ? "border-covered text-covered" : "border-line text-ink";
   return (
     <motion.p key={text} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-      className={`absolute rounded-[12px] border-2 bg-paper/90 px-3 py-2 text-sm font-semibold sm:text-base ${tone} ${
-        centred ? "inset-x-0 bottom-3 mx-auto w-fit" : "bottom-24 right-4 sm:bottom-32"}`}>
+      className={`rounded-[12px] border-2 bg-paper/90 px-3 py-2 text-sm font-semibold sm:text-base ${tone} ${
+        placement === "below" ? "mx-auto my-2 w-fit sm:hidden"
+          : `absolute bottom-3 hidden sm:block ${centred ? "inset-x-0 mx-auto w-fit" : "right-4"}`}`}>
       {text}
     </motion.p>
   );
