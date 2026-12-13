@@ -16,7 +16,7 @@ Works end to end on English, text-based Singapore travel policies in SGD. Tested
 
 ## Demo
 
-Video: https://youtu.be/4K9dMHJRSlU
+Video: [Watch the demo](https://youtu.be/4K9dMHJRSlU) — a recording of a real run. The on-screen badges label each part: LIVE or REPLAY, REAL POLICY or SEEDED, and INJECTED FAULT where a fault was forced on purpose.
 
 No API key? Run it (below) and press **Watch a sample trip**: a recorded real run on the fictional DemoSure policy, with smart lawyers and a demo fault switched on (labels REPLAY · SEEDED · INJECTED FAULT). Trip: "Niseko 1 week with my 66-year-old mum, skiing on resort trails; we take a Grab to Changi for the flight." It shows the checker rejecting a made-up clause 9.9 and the lawyer retrying (Mum's fall on a marked trail, covered, you pay the $100 excess), a weather delay (partly covered, $100), a phone stolen from a ski lodge table (not covered: an unattended valuable) and an evacuation after a fracture (covered).
 
@@ -90,6 +90,14 @@ Every amount shows the estimate, limit and excess behind it, and every outcome l
 The eval also found a real bug: the lawyers were never shown the policy's claim conditions, so a pre-approval rule (8.3) was invisible to them. Fixed and re-run (D35). Details and every miss: [eval/agents_results.md](eval/agents_results.md).
 
 Labels: **REAL** = real users or real policies · **SEEDED** = fictional data I created · **REPLAY** = a recorded real run played back · **INJECTED** = a fault forced on purpose for the demo.
+
+### How I would validate real-world impact
+
+The evaluation above checks that the answers are right. It does not yet show that people understand their policy better. With more time:
+- **Comprehension test:** 20+ travellers answer the same questions about their own policy, half after reading the PDF and half after watching the trailer. Measure correct answers and time taken.
+- **Action before the trip:** follow up after the trip to see whether users asked the insurer the drafted questions, or bought cover they found they were missing.
+- **More real policies:** extend the hand-labelled cases to every major Singapore travel insurer, labelled by someone with claims experience.
+- **Real claim outcomes:** with consent, compare the trailer's predicted outcome with the insurer's actual claim decision.
 
 ## Not built (and why)
 
